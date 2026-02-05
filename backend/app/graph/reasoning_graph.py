@@ -1,0 +1,143 @@
+"""
+LangGraph-based reasoning pipeline for multi-hop inference.
+Provides structured reasoning over the temporal knowledge graph.
+"""
+from typing import TypedDict, Annotated
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class ReasoningState(TypedDict):
+    query: str
+    entities_found: list[str]
+    paths_explored: list[str]
+    conflicts: list[dict]
+    answer: str
+    confidence: float
+    depth: int
+    current_depth: int
+
+
+def extract_entities(state: ReasoningState) -> ReasoningState:
+    """Step 1: Extract key entities from the query."""
+    query = state["query"]
+    # Simple entity extraction from query
+    words = query.split()
+    entities = [w for w in words if w[0].isupper()] if words else []
+    state["entities_found"] = entities
+    state["current_depth"] = 0
+    return state
+
+
+def traverse_graph(state: ReasoningState) -> ReasoningState:
+    """Step 2: Traverse the graph to find related nodes."""
+    from app.services.ingestion import get_memory_store
+    store = get_memory_store()
+
+    paths = []
+    for entity in state["entities_found"]:
+        for rel in store["relationships"]:
+            if entity.lower() in rel["subject"].lower():
+                path = f"{rel['subject']} --[{rel['relation']}]--> {rel['object']}"
+                paths.append(path)
+
+    state["paths_explored"] = paths
+    state["current_depth"] = state["depth"]
+    return state
+
+
+def check_conflicts(state: ReasoningState) -> ReasoningState:
+    """Step 3: Detect semantic conflicts in traversed paths."""
+    from app.services.ingestion import get_memory_store
+    store = get_memory_store()
+
+    conflicts = []
+    for key, data in store["entities"].items():
+        if data.get("has_conflict"):
+            entity_name = key.split(":")[0]
+            if any(entity_name.lower() in e.lower() for e in state["entities_found"]):
+                conflicts.append({
+                    "entity": entity_name,
+                    "property": key.split(":")[1] if ":" in key else "unknown",
+                    "message": f"Conflicting data for {entity_name}",
+                })
+
+    state["conflicts"] = conflicts
+    return state
+
+
+def synthesize_answer(state: ReasoningState) -> ReasoningState:
+    """Step 4: Generate final answer from traversal results."""
+    paths = state["paths_explored"]
+    conflicts = state["conflicts"]
+
+    if not paths:
+        state["answer"] = f"No graph paths found for the given query."
+        state["confidence"] = 0.0
+        return state
+
+    answer_parts = [f"Analyzed {len(paths)} relationship paths."]
+    if conflicts:
+        answer_parts.append(
+            f"ALERT: {len(conflicts)} semantic conflict(s) detected."
+        )
+        for c in conflicts:
+            answer_parts.append(f"  - {c['message']}")
+        state["confidence"] = 0.4
+    else:
+        answer_parts.append("No conflicts detected across the reasoning chain.")
+        state["confidence"] = 0.85
+
+    state["answer"] = " ".join(answer_parts)
+    return state
+
+
+def build_reasoning_graph():
+    """Build the LangGraph reasoning pipeline."""
+    try:
+        from langgraph.graph import StateGraph, END
+
+        workflow = StateGraph(ReasoningState)
+        workflow.add_node("extract", extract_entities)
+        workflow.add_node("traverse", traverse_graph)
+        workflow.add_node("conflicts", check_conflicts)
+        workflow.add_node("synthesize", synthesize_answer)
+
+        workflow.set_entry_point("extract")
+        workflow.add_edge("extract", "traverse")
+        workflow.add_edge("traverse", "conflicts")
+        workflow.add_edge("conflicts", "synthesize")
+        workflow.add_edge("synthesize", END)
+
+        return workflow.compile()
+    except ImportError:
+        logger.warning("LangGraph not available, using sequential pipeline")
+        return None
+
+
+def run_reasoning_pipeline(query: str, depth: int = 2) -> dict:
+    """Execute the reasoning pipeline."""
+    graph = build_reasoning_graph()
+
+    initial_state: ReasoningState = {
+        "query": query,
+        "entities_found": [],
+        "paths_explored": [],
+        "conflicts": [],
+        "answer": "",
+        "confidence": 0.0,
+        "depth": depth,
+        "current_depth": 0,
+    }
+
+    if graph:
+        result = graph.invoke(initial_state)
+    else:
+        # Sequential fallback
+        result = extract_entities(initial_state)
+        result = traverse_graph(result)
+        result = check_conflicts(result)
+        result = synthesize_answer(result)
+
+    return result

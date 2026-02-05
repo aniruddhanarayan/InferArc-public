@@ -1,0 +1,247 @@
+import uuid
+import logging
+from app.core.database import get_driver
+from app.models.schemas import ReasonRequest, ReasonResponse, GraphNode, GraphEdge
+
+logger = logging.getLogger(__name__)
+
+
+def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
+    """Query Neo4j for related subgraph using multi-hop traversal."""
+    driver = get_driver()
+    nodes = []
+    edges = []
+    conflicts = []
+    seen_nodes = set()
+    seen_edges = set()
+
+    if not driver:
+        return _query_memory_graph(query, depth)
+
+    with driver.session() as session:
+        # Find relevant entities matching the query
+        result = session.run(
+            """
+            MATCH (e:Entity)
+            WHERE toLower(e.name) CONTAINS toLower($query)
+               OR toLower(e.value) CONTAINS toLower($query)
+            WITH e LIMIT 5
+            CALL apoc.path.subgraphAll(e, {maxLevel: $depth})
+            YIELD nodes AS pathNodes, relationships AS pathRels
+            RETURN pathNodes, pathRels
+            """,
+            query=query, depth=depth,
+        )
+
+        for record in result:
+            for node in record["pathNodes"]:
+                nid = str(node.element_id)
+                if nid not in seen_nodes:
+                    seen_nodes.add(nid)
+                    props = dict(node)
+                    has_conflict = props.pop("has_conflict", False)
+                    nodes.append(GraphNode(
+                        id=nid,
+                        label=props.get("name", props.get("value", "Unknown")),
+                        type=props.get("type", "Entity"),
+                        properties=props,
+                        has_conflict=bool(has_conflict),
+                        valid_at=props.get("created_at"),
+                        source=props.get("source"),
+                    ))
+                    if has_conflict:
+                        conflicts.append({
+                            "node_id": nid,
+                            "entity": props.get("name", "Unknown"),
+                            "message": f"Conflicting data detected for {props.get('name', 'entity')}",
+                        })
+
+            for rel in record["pathRels"]:
+                eid = str(rel.element_id)
+                if eid not in seen_edges:
+                    seen_edges.add(eid)
+                    props = dict(rel)
+                    edges.append(GraphEdge(
+                        id=eid,
+                        source=str(rel.start_node.element_id),
+                        target=str(rel.end_node.element_id),
+                        label=props.get("type", rel.type),
+                        properties=props,
+                    ))
+
+    # Fallback: simpler query without APOC
+    if not nodes:
+        with driver.session() as session:
+            result = session.run(
+                """
+                MATCH (e:Entity)
+                WHERE toLower(e.name) CONTAINS toLower($query)
+                WITH e LIMIT 5
+                OPTIONAL MATCH path = (e)-[*1..%d]-(connected)
+                WITH e, connected, relationships(path) as rels
+                RETURN e, connected, rels
+                """ % min(depth, 3),
+                query=query,
+            )
+
+            for record in result:
+                e = record["e"]
+                eid = str(e.element_id)
+                if eid not in seen_nodes:
+                    seen_nodes.add(eid)
+                    props = dict(e)
+                    has_conflict = props.pop("has_conflict", False)
+                    nodes.append(GraphNode(
+                        id=eid,
+                        label=props.get("name", "Unknown"),
+                        type=props.get("type", "Entity"),
+                        properties=props,
+                        has_conflict=bool(has_conflict),
+                        valid_at=props.get("created_at"),
+                        source=props.get("source"),
+                    ))
+
+                if record["connected"]:
+                    c = record["connected"]
+                    cid = str(c.element_id)
+                    if cid not in seen_nodes:
+                        seen_nodes.add(cid)
+                        cprops = dict(c)
+                        c_conflict = cprops.pop("has_conflict", False)
+                        nodes.append(GraphNode(
+                            id=cid,
+                            label=cprops.get("name", cprops.get("value", "Unknown")),
+                            type=cprops.get("type", "Entity"),
+                            properties=cprops,
+                            has_conflict=bool(c_conflict),
+                            valid_at=cprops.get("created_at"),
+                            source=cprops.get("source"),
+                        ))
+
+                if record["rels"]:
+                    for rel in record["rels"]:
+                        rid = str(rel.element_id)
+                        if rid not in seen_edges:
+                            seen_edges.add(rid)
+                            rprops = dict(rel)
+                            edges.append(GraphEdge(
+                                id=rid,
+                                source=str(rel.start_node.element_id),
+                                target=str(rel.end_node.element_id),
+                                label=rprops.get("type", rel.type),
+                                properties=rprops,
+                            ))
+
+    return nodes, edges, conflicts
+
+
+def _query_memory_graph(query: str, depth: int) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
+    """Fallback: query in-memory graph store."""
+    from app.services.ingestion import get_memory_store
+    store = get_memory_store()
+    nodes = []
+    edges = []
+    conflicts = []
+    seen = set()
+    query_lower = query.lower()
+
+    for rel in store["relationships"]:
+        subject = rel["subject"]
+        obj = rel["object"]
+        if (query_lower in subject.lower() or
+            query_lower in obj.lower() or
+            query_lower in rel.get("source", "").lower() or
+            query_lower in rel.get("relation", "").lower()):
+
+            sid = f"node_{subject.replace(' ', '_').lower()}"
+            oid = f"node_{obj.replace(' ', '_').lower()}"
+
+            key = f"{subject}:{rel['relation']}"
+            entity_data = store["entities"].get(key, {})
+            has_conflict = entity_data.get("has_conflict", False)
+
+            if sid not in seen:
+                seen.add(sid)
+                nodes.append(GraphNode(
+                    id=sid,
+                    label=subject,
+                    type="Entity",
+                    properties={"name": subject},
+                    has_conflict=has_conflict,
+                    valid_at=rel.get("event_time"),
+                    source=rel.get("source"),
+                ))
+                if has_conflict:
+                    conflicts.append({
+                        "node_id": sid,
+                        "entity": subject,
+                        "message": f"Conflicting data detected for {subject}",
+                    })
+
+            if oid not in seen:
+                seen.add(oid)
+                nodes.append(GraphNode(
+                    id=oid,
+                    label=obj,
+                    type="Attribute",
+                    properties={"value": obj},
+                    has_conflict=False,
+                    valid_at=rel.get("event_time"),
+                    source=rel.get("source"),
+                ))
+
+            eid = f"edge_{uuid.uuid4().hex[:8]}"
+            edges.append(GraphEdge(
+                id=eid,
+                source=sid,
+                target=oid,
+                label=rel["relation"],
+                properties={
+                    "source": rel.get("source", ""),
+                    "event_time": rel.get("event_time", ""),
+                },
+            ))
+
+    return nodes, edges, conflicts
+
+
+def reason(request: ReasonRequest) -> ReasonResponse:
+    """Execute a reasoning query across the knowledge graph."""
+    nodes, edges, conflicts = _query_neo4j_graph(request.query, request.depth)
+
+    # Build reasoning path narrative
+    reasoning_path = []
+    if nodes:
+        reasoning_path.append(f"Found {len(nodes)} entities related to '{request.query}'")
+        for edge in edges:
+            src = next((n.label for n in nodes if n.id == edge.source), "?")
+            tgt = next((n.label for n in nodes if n.id == edge.target), "?")
+            reasoning_path.append(f"{src} --[{edge.label}]--> {tgt}")
+        if conflicts:
+            reasoning_path.append(f"WARNING: {len(conflicts)} semantic conflict(s) detected")
+            for c in conflicts:
+                reasoning_path.append(f"  Conflict: {c['message']}")
+
+    # Generate answer summary
+    if conflicts:
+        answer = (
+            f"Found {len(nodes)} related entities with {len(conflicts)} conflict(s). "
+            f"Semantic contradictions detected - review the flagged nodes for data inconsistencies."
+        )
+    elif nodes:
+        answer = (
+            f"Traced {len(nodes)} entities across {len(edges)} relationships "
+            f"within {request.depth} hops. No conflicts detected."
+        )
+    else:
+        answer = f"No relevant entities found for '{request.query}'. Try ingesting related data first."
+
+    return ReasonResponse(
+        query=request.query,
+        answer=answer,
+        confidence=0.85 if nodes and not conflicts else 0.4 if conflicts else 0.0,
+        nodes=nodes,
+        edges=edges,
+        reasoning_path=reasoning_path,
+        conflicts=conflicts,
+    )
