@@ -11,6 +11,8 @@
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
+    "@supabase/ssr": "^0.8.0",
+    "@supabase/supabase-js": "^2.95.3",
     "@types/three": "^0.182.0",
     "@xyflow/react": "^12.10.0",
     "lucide-react": "^0.563.0",

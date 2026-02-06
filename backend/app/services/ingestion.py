@@ -1,3 +1,4 @@
+from __future__ import annotations
 import re
 import uuid
 import logging
@@ -7,8 +8,8 @@ from app.models.schemas import IngestRequest, IngestResponse
 
 logger = logging.getLogger(__name__)
 
-# In-memory fallback store when Neo4j is not available
-_memory_store: dict = {"entities": {}, "relationships": [], "episodes": []}
+# Per-user in-memory fallback stores (keyed by user_id)
+_memory_stores: dict[str, dict] = {}
 
 # Controlled set of valid Neo4j relationship types
 VALID_RELATIONS = {
@@ -16,6 +17,13 @@ VALID_RELATIONS = {
     "ASSIGNED_TO", "DEPENDS_ON", "APPROVED_BY", "PURCHASED",
     "SUPPLIES", "MENTIONED_IN",
 }
+
+
+def _get_user_store(user_id: str) -> dict:
+    """Get or create the in-memory store for a specific user."""
+    if user_id not in _memory_stores:
+        _memory_stores[user_id] = {"entities": {}, "relationships": [], "episodes": []}
+    return _memory_stores[user_id]
 
 
 def _extract_triplets(content: str, source: str, metadata: dict) -> list[dict]:
@@ -92,8 +100,8 @@ def _extract_triplets(content: str, source: str, metadata: dict) -> list[dict]:
     return triplets
 
 
-def _detect_conflicts(triplets: list[dict]) -> list[dict]:
-    """Check if new triplets contradict existing data."""
+def _detect_conflicts(triplets: list[dict], user_id: str) -> list[dict]:
+    """Check if new triplets contradict existing data for the given user."""
     conflicts = []
     driver = get_driver()
 
@@ -107,13 +115,13 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
             with driver.session() as session:
                 result = session.run(
                     """
-                    MATCH (s:Entity {name: $subject})-[r]->(o)
+                    MATCH (s:Entity {name: $subject, user_id: $user_id})-[r]->(o)
                     WHERE type(r) = $relation
                     RETURN o.name as old_value, o.value as old_val,
                            r.source as old_source, r.event_time as old_time
                     ORDER BY r.event_time DESC
                     """,
-                    subject=subject, relation=relation
+                    subject=subject, relation=relation, user_id=user_id
                 )
                 for record in result:
                     old_value = record["old_value"] or record["old_val"]
@@ -136,11 +144,12 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
                             "new_time": new_time,
                             "severity": severity,
                         })
-                        break  # one conflict per record chain is sufficient
+                        break
         else:
+            store = _get_user_store(user_id)
             key = f"{subject}:{relation}"
-            if key in _memory_store["entities"]:
-                existing = _memory_store["entities"][key]
+            if key in store["entities"]:
+                existing = store["entities"][key]
                 if existing["value"] != new_value:
                     old_time = existing.get("event_time", "")
                     if old_time == new_time:
@@ -164,24 +173,25 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
     return conflicts
 
 
-def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
-    """Store triplets in Neo4j with conflict flags."""
+def _store_in_neo4j(triplets: list[dict], conflicts: list[dict], user_id: str):
+    """Store triplets in Neo4j with conflict flags, scoped to user_id."""
     driver = get_driver()
     if not driver:
+        store = _get_user_store(user_id)
         for t in triplets:
             key = f"{t['subject']}:{t['relation']}"
             has_conflict = any(
                 c["entity"] == t["subject"] and c["property"] == t["relation"]
                 for c in conflicts
             )
-            _memory_store["entities"][key] = {
+            store["entities"][key] = {
                 "value": t["object"],
                 "source": t["source"],
                 "event_time": t["event_time"],
                 "has_conflict": has_conflict,
                 "metadata": t.get("metadata", {}),
             }
-            _memory_store["relationships"].append(t)
+            store["relationships"].append(t)
         return
 
     with driver.session() as session:
@@ -193,9 +203,9 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
             rel_type = t["relation"] if t["relation"] in VALID_RELATIONS else "RELATION"
             session.run(
                 f"""
-                MERGE (s:Entity {{name: $subject}})
+                MERGE (s:Entity {{name: $subject, user_id: $user_id}})
                 ON CREATE SET s.entity_id = $sid, s.created_at = $now, s.type = 'Entity'
-                MERGE (o:Entity {{name: $object}})
+                MERGE (o:Entity {{name: $object, user_id: $user_id}})
                 ON CREATE SET o.entity_id = $oid, o.created_at = $now,
                     o.type = 'Attribute', o.value = $object
                 CREATE (s)-[r:{rel_type} {{
@@ -205,7 +215,7 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
                     has_conflict: $has_conflict
                 }}]->(o)
                 WITH s
-                MERGE (ep:Episode {{source: $source}})
+                MERGE (ep:Episode {{source: $source, user_id: $user_id}})
                 ON CREATE SET ep.event_time = $event_time,
                     ep.ingestion_time = $ingestion_time,
                     ep.department = $department
@@ -221,23 +231,25 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
                 sid=str(uuid.uuid4()),
                 oid=str(uuid.uuid4()),
                 now=datetime.now().isoformat(),
+                user_id=user_id,
             )
 
             if has_conflict:
                 session.run(
                     """
-                    MATCH (s:Entity {name: $subject})
+                    MATCH (s:Entity {name: $subject, user_id: $user_id})
                     SET s.has_conflict = true
                     """,
                     subject=t["subject"],
+                    user_id=user_id,
                 )
 
 
-def ingest(request: IngestRequest) -> IngestResponse:
+def ingest(request: IngestRequest, user_id: str) -> IngestResponse:
     """Main ingestion pipeline: extract, detect conflicts, store."""
     triplets = _extract_triplets(request.content, request.source, request.metadata)
-    conflicts = _detect_conflicts(triplets)
-    _store_in_neo4j(triplets, conflicts)
+    conflicts = _detect_conflicts(triplets, user_id)
+    _store_in_neo4j(triplets, conflicts, user_id)
 
     return IngestResponse(
         status="ingested",
@@ -252,53 +264,58 @@ def ingest(request: IngestRequest) -> IngestResponse:
     )
 
 
-def ingest_batch(requests: list[IngestRequest]) -> dict:
-    """Batched ingestion: extract all triplets, detect conflicts, store — using shared sessions."""
+def ingest_batch(requests: list[IngestRequest], user_id: str) -> dict:
+    """Batched ingestion using UNWIND — ~5 Cypher queries total instead of N per doc."""
     driver = get_driver()
     now = datetime.now().isoformat()
 
-    # Phase 1: Extract all triplets (CPU only, fast)
+    # Phase 1: Extract all triplets (CPU only, instant)
     all_triplets = []
-    doc_boundaries: list[tuple[int, int]] = []  # (start_idx, count) per doc
     for req in requests:
-        start = len(all_triplets)
-        triplets = _extract_triplets(req.content, req.source, req.metadata)
-        all_triplets.extend(triplets)
-        doc_boundaries.append((start, len(triplets)))
+        all_triplets.extend(_extract_triplets(req.content, req.source, req.metadata))
 
-    # Phase 2: Batch conflict detection (one session)
+    if not all_triplets:
+        return {"documents_processed": len(requests), "total_entities": 0,
+                "total_relationships": 0, "total_conflicts": 0, "conflicts": []}
+
+    # Phase 2: Conflict detection
     all_conflicts: list[dict] = []
     if driver:
+        check_items = [{"subject": t["subject"], "relation": t["relation"],
+                        "new_value": t["object"], "source": t["source"],
+                        "event_time": t.get("event_time", "")} for t in all_triplets]
         with driver.session() as session:
-            for t in all_triplets:
-                result = session.run(
-                    """
-                    MATCH (s:Entity {name: $subject})-[r]->(o)
-                    WHERE type(r) = $relation
-                    RETURN o.name as old_value, o.value as old_val,
-                           r.source as old_source, r.event_time as old_time
-                    ORDER BY r.event_time DESC LIMIT 1
-                    """,
-                    subject=t["subject"], relation=t["relation"],
-                )
-                for record in result:
-                    old_value = record["old_value"] or record["old_val"]
-                    if old_value and str(old_value) != str(t["object"]):
-                        old_time = record["old_time"] or ""
-                        new_time = t.get("event_time", "")
-                        severity = "HIGH" if (old_time == new_time or t["relation"] == "HAS_STATUS") else "MEDIUM"
-                        all_conflicts.append({
-                            "entity": t["subject"], "property": t["relation"],
-                            "old_value": str(old_value), "new_value": t["object"],
-                            "old_source": record["old_source"], "new_source": t["source"],
-                            "old_time": old_time, "new_time": new_time, "severity": severity,
-                        })
-                        break
+            result = session.run(
+                """
+                UNWIND $items AS item
+                MATCH (s:Entity {name: item.subject, user_id: $user_id})-[r]->(o)
+                WHERE type(r) = item.relation
+                WITH item, o, r ORDER BY r.event_time DESC
+                WITH item, collect({val: coalesce(o.name, o.value), src: r.source, t: r.event_time})[0] AS latest
+                WHERE latest IS NOT NULL AND toString(latest.val) <> item.new_value
+                RETURN item.subject AS entity, item.relation AS property,
+                       toString(latest.val) AS old_value, item.new_value AS new_value,
+                       latest.src AS old_source, item.source AS new_source,
+                       latest.t AS old_time, item.event_time AS new_time
+                """,
+                items=check_items, user_id=user_id,
+            )
+            for record in result:
+                old_time = record["old_time"] or ""
+                new_time = record["new_time"] or ""
+                severity = "HIGH" if (old_time == new_time or record["property"] == "HAS_STATUS") else "MEDIUM"
+                all_conflicts.append({
+                    "entity": record["entity"], "property": record["property"],
+                    "old_value": record["old_value"], "new_value": record["new_value"],
+                    "old_source": record["old_source"], "new_source": record["new_source"],
+                    "old_time": old_time, "new_time": new_time, "severity": severity,
+                })
     else:
+        store = _get_user_store(user_id)
         for t in all_triplets:
             key = f"{t['subject']}:{t['relation']}"
-            if key in _memory_store["entities"]:
-                existing = _memory_store["entities"][key]
+            if key in store["entities"]:
+                existing = store["entities"][key]
                 if existing["value"] != t["object"]:
                     old_time = existing.get("event_time", "")
                     new_time = t.get("event_time", "")
@@ -310,72 +327,72 @@ def ingest_batch(requests: list[IngestRequest]) -> dict:
                         "old_time": old_time, "new_time": new_time, "severity": severity,
                     })
 
-    # Phase 3: Batch storage (one session)
+    # Phase 3: Batch storage
     conflict_set = {(c["entity"], c["property"]) for c in all_conflicts}
     if driver:
+        by_type: dict[str, list[dict]] = {}
+        for t in all_triplets:
+            rel_type = t["relation"] if t["relation"] in VALID_RELATIONS else "RELATION"
+            has_conflict = (t["subject"], t["relation"]) in conflict_set
+            by_type.setdefault(rel_type, []).append({
+                "subject": t["subject"], "object": t["object"],
+                "source": t["source"], "event_time": t["event_time"],
+                "ingestion_time": t["ingestion_time"], "has_conflict": has_conflict,
+                "department": t.get("metadata", {}).get("department", ""),
+                "sid": str(uuid.uuid4()), "oid": str(uuid.uuid4()),
+            })
+
         with driver.session() as session:
-            for t in all_triplets:
-                has_conflict = (t["subject"], t["relation"]) in conflict_set
-                rel_type = t["relation"] if t["relation"] in VALID_RELATIONS else "RELATION"
+            for rel_type, items in by_type.items():
                 session.run(
                     f"""
-                    MERGE (s:Entity {{name: $subject}})
-                    ON CREATE SET s.entity_id = $sid, s.created_at = $now, s.type = 'Entity'
-                    MERGE (o:Entity {{name: $object}})
-                    ON CREATE SET o.entity_id = $oid, o.created_at = $now,
-                        o.type = 'Attribute', o.value = $object
+                    UNWIND $items AS t
+                    MERGE (s:Entity {{name: t.subject, user_id: $user_id}})
+                    ON CREATE SET s.entity_id = t.sid, s.created_at = $now, s.type = 'Entity'
+                    MERGE (o:Entity {{name: t.object, user_id: $user_id}})
+                    ON CREATE SET o.entity_id = t.oid, o.created_at = $now,
+                        o.type = 'Attribute', o.value = t.object
                     CREATE (s)-[r:{rel_type} {{
-                        source: $source, event_time: $event_time,
-                        ingestion_time: $ingestion_time, has_conflict: $has_conflict
+                        source: t.source, event_time: t.event_time,
+                        ingestion_time: t.ingestion_time, has_conflict: t.has_conflict
                     }}]->(o)
-                    WITH s
-                    MERGE (ep:Episode {{source: $source}})
-                    ON CREATE SET ep.event_time = $event_time,
-                        ep.ingestion_time = $ingestion_time,
-                        ep.department = $department
+                    WITH s, t
+                    MERGE (ep:Episode {{source: t.source, user_id: $user_id}})
+                    ON CREATE SET ep.event_time = t.event_time,
+                        ep.ingestion_time = t.ingestion_time,
+                        ep.department = t.department
                     MERGE (s)-[:MENTIONED_IN]->(ep)
                     """,
-                    subject=t["subject"], object=t["object"], source=t["source"],
-                    event_time=t["event_time"], ingestion_time=t["ingestion_time"],
-                    has_conflict=has_conflict,
-                    department=t.get("metadata", {}).get("department", ""),
-                    sid=str(uuid.uuid4()), oid=str(uuid.uuid4()), now=now,
+                    items=items, now=now, user_id=user_id,
                 )
-            # Batch-set conflict flags
+
             conflict_entities = list({c["entity"] for c in all_conflicts})
             if conflict_entities:
                 session.run(
-                    """
-                    UNWIND $names AS name
-                    MATCH (s:Entity {name: name})
-                    SET s.has_conflict = true
-                    """,
-                    names=conflict_entities,
+                    "UNWIND $names AS name MATCH (s:Entity {name: name, user_id: $user_id}) SET s.has_conflict = true",
+                    names=conflict_entities, user_id=user_id,
                 )
     else:
+        store = _get_user_store(user_id)
         for t in all_triplets:
             key = f"{t['subject']}:{t['relation']}"
             has_conflict = (t["subject"], t["relation"]) in conflict_set
-            _memory_store["entities"][key] = {
+            store["entities"][key] = {
                 "value": t["object"], "source": t["source"],
                 "event_time": t["event_time"], "has_conflict": has_conflict,
                 "metadata": t.get("metadata", {}),
             }
-            _memory_store["relationships"].append(t)
-
-    # Build per-doc results
-    total_entities = len({t["subject"] for t in all_triplets})
-    total_relationships = len(all_triplets)
+            store["relationships"].append(t)
 
     return {
         "documents_processed": len(requests),
-        "total_entities": total_entities,
-        "total_relationships": total_relationships,
+        "total_entities": len({t["subject"] for t in all_triplets}),
+        "total_relationships": len(all_triplets),
         "total_conflicts": len(all_conflicts),
         "conflicts": all_conflicts,
     }
 
 
-def get_memory_store():
-    """Expose in-memory store for the reasoning service."""
-    return _memory_store
+def get_memory_store(user_id: str) -> dict:
+    """Expose in-memory store for a specific user."""
+    return _get_user_store(user_id)

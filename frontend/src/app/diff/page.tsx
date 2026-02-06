@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Clock, ArrowRight, AlertTriangle, Download } from "lucide-react";
 import { diffEntity, exportTimelineCSV, type DiffResponse } from "@/lib/api";
 import { useToast } from "@/components/Toast";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 
 const RECENT_KEY = "inferarc_recent_entities";
 const MAX_RECENT = 8;
@@ -24,6 +25,7 @@ function saveRecentEntity(name: string) {
 }
 
 export default function DiffPage() {
+  const { loading: authLoading, authenticated } = useRequireAuth();
   const [entityId, setEntityId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -79,6 +81,14 @@ export default function DiffPage() {
   const selectRecent = (name: string) => {
     setEntityId(name);
   };
+
+  if (authLoading || !authenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">

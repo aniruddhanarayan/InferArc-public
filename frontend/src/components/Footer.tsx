@@ -1,4 +1,38 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
+
+const PROTECTED_PATHS = ["/dashboard", "/ingest", "/diff", "/memory"];
+
 export function Footer() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => setUser(user));
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleProductLink = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (!user && PROTECTED_PATHS.some((p) => href.startsWith(p))) {
+        e.preventDefault();
+        router.push(`/login?redirect=${encodeURIComponent(href)}`);
+      }
+    },
+    [user, router]
+  );
+
   return (
     <footer className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
       <div className="max-w-7xl mx-auto px-6 py-12">
@@ -24,9 +58,9 @@ export function Footer() {
           <div>
             <h4 className="text-sm font-medium text-neutral-900 dark:text-white mb-3">Product</h4>
             <ul className="space-y-2 text-sm text-neutral-500 dark:text-neutral-400">
-              <li><a href="/dashboard" className="hover:text-neutral-900 dark:hover:text-white transition-colors">Dashboard</a></li>
-              <li><a href="/ingest" className="hover:text-neutral-900 dark:hover:text-white transition-colors">Knowledge Ingest</a></li>
-              <li><a href="/diff" className="hover:text-neutral-900 dark:hover:text-white transition-colors">Temporal Diff</a></li>
+              <li><a href="/dashboard" onClick={(e) => handleProductLink(e, "/dashboard")} className="hover:text-neutral-900 dark:hover:text-white transition-colors">Dashboard</a></li>
+              <li><a href="/ingest" onClick={(e) => handleProductLink(e, "/ingest")} className="hover:text-neutral-900 dark:hover:text-white transition-colors">Knowledge Ingest</a></li>
+              <li><a href="/diff" onClick={(e) => handleProductLink(e, "/diff")} className="hover:text-neutral-900 dark:hover:text-white transition-colors">Temporal Diff</a></li>
             </ul>
           </div>
 

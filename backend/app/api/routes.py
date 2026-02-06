@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi.responses import PlainTextResponse, JSONResponse
+from app.core.auth import get_current_user
 from app.models.schemas import (
     IngestRequest, IngestResponse,
     ReasonRequest, ReasonResponse,
@@ -7,18 +8,32 @@ from app.models.schemas import (
     BulkIngestRequest, BulkIngestResponse,
     StatsResponse,
     WebhookRegister, WebhookResponse,
+    EntityCreate, RelationshipCreate, FactCreate,
+    RecallRequest, RecallResponse,
+    PredictRequest, PredictResponse,
+    ExplainRequest, ExplainResponse,
+    ResolveRequest, ResolveResponse,
 )
 from app.services.ingestion import ingest, ingest_batch
 from app.services.reasoning import reason
 from app.services.temporal import diff
 from app.services.stats import get_stats
 from app.services.export import export_graph_json, export_timeline_csv
+from app.services.recall import recall
+from app.services.predict import predict
+from app.services.explain import explain
+from app.services.graph_management import (
+    create_entity, list_entities, get_entity,
+    create_relationship, create_fact, resolve_conflict,
+)
 from app.services.webhooks import (
     register_webhook, list_webhooks, delete_webhook, fire_conflict_webhooks,
 )
 
 router = APIRouter()
 
+
+# ─── Public ───────────────────────────────────────────────────────────
 
 @router.get("/health")
 async def health_check():
@@ -32,10 +47,12 @@ async def health_check():
     }
 
 
+# ─── Ingestion ────────────────────────────────────────────────────────
+
 @router.post("/ingest", response_model=IngestResponse)
-async def ingest_knowledge(request: IngestRequest):
+async def ingest_knowledge(request: IngestRequest, user_id: str = Depends(get_current_user)):
     try:
-        result = ingest(request)
+        result = ingest(request, user_id)
         if result.conflicts_detected:
             await fire_conflict_webhooks(result.conflicts_detected)
         return result
@@ -44,9 +61,9 @@ async def ingest_knowledge(request: IngestRequest):
 
 
 @router.post("/ingest/bulk", response_model=BulkIngestResponse)
-async def bulk_ingest(request: BulkIngestRequest):
+async def bulk_ingest(request: BulkIngestRequest, user_id: str = Depends(get_current_user)):
     try:
-        result = ingest_batch(request.documents)
+        result = ingest_batch(request.documents, user_id)
 
         if result["conflicts"]:
             await fire_conflict_webhooks(result["conflicts"])
@@ -63,34 +80,40 @@ async def bulk_ingest(request: BulkIngestRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ─── Reasoning ────────────────────────────────────────────────────────
+
 @router.post("/reason", response_model=ReasonResponse)
-async def reason_query(request: ReasonRequest):
+async def reason_query(request: ReasonRequest, user_id: str = Depends(get_current_user)):
     try:
-        return reason(request)
+        return reason(request, user_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# ─── Temporal ─────────────────────────────────────────────────────────
 
 @router.post("/diff", response_model=DiffResponse)
-async def temporal_diff(request: DiffRequest):
+async def temporal_diff(request: DiffRequest, user_id: str = Depends(get_current_user)):
     try:
-        return diff(request)
+        return diff(request, user_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ─── Stats & Export ───────────────────────────────────────────────────
+
 @router.get("/stats", response_model=StatsResponse)
-async def stats():
+async def stats(user_id: str = Depends(get_current_user)):
     try:
-        return get_stats()
+        return get_stats(user_id)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/export/graph")
-async def export_graph():
+async def export_graph(user_id: str = Depends(get_current_user)):
     try:
-        data = export_graph_json()
+        data = export_graph_json(user_id)
         return JSONResponse(content=data)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -102,10 +125,11 @@ async def export_timeline(
     start_date: str = Query(default="2025-01-01"),
     end_date: str = Query(default="2026-12-31"),
     format: str = Query(default="csv"),
+    user_id: str = Depends(get_current_user),
 ):
     try:
         if format == "csv":
-            csv_data = export_timeline_csv(entity_id, start_date, end_date)
+            csv_data = export_timeline_csv(entity_id, start_date, end_date, user_id)
             return PlainTextResponse(
                 content=csv_data,
                 media_type="text/csv",
@@ -114,32 +138,16 @@ async def export_timeline(
                 },
             )
         else:
-            result = diff(DiffRequest(entity_id=entity_id, start_date=start_date, end_date=end_date))
+            result = diff(DiffRequest(entity_id=entity_id, start_date=start_date, end_date=end_date), user_id)
             return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/webhooks", response_model=WebhookResponse)
-async def register_webhook_route(request: WebhookRegister):
-    result = register_webhook(request.url, request.events)
-    return WebhookResponse(**result)
-
-
-@router.get("/webhooks")
-async def list_webhooks_route():
-    return list_webhooks()
-
-
-@router.delete("/webhooks/{webhook_id}")
-async def delete_webhook_route(webhook_id: str):
-    if delete_webhook(webhook_id):
-        return {"status": "deleted"}
-    raise HTTPException(status_code=404, detail="Webhook not found")
-
+# ─── Seed ─────────────────────────────────────────────────────────────
 
 @router.post("/seed")
-async def seed_demo_data():
+async def seed_demo_data(user_id: str = Depends(get_current_user)):
     """Seed the graph with a realistic supply-chain dataset that exercises
     every relationship type and triggers cross-department conflicts."""
     demo_data = [
@@ -256,26 +264,126 @@ async def seed_demo_data():
          "metadata": {"department": "Engineering", "event_date": "2025-12-05"}},
     ]
 
-    results = []
-    all_conflicts: list[dict] = []
-    for item in demo_data:
-        req = IngestRequest(**item)
-        res = ingest(req)
-        results.append({
-            "source": item["source"],
-            "entities": res.entities_extracted,
-            "relationships": res.relationships_created,
-            "conflicts": len(res.conflicts_detected),
-        })
-        all_conflicts.extend(res.conflicts_detected)
+    try:
+        docs = [IngestRequest(**item) for item in demo_data]
+        result = ingest_batch(docs, user_id)
 
-    if all_conflicts:
-        await fire_conflict_webhooks(all_conflicts)
+        if result["conflicts"]:
+            await fire_conflict_webhooks(result["conflicts"])
 
-    total_conflicts = sum(r["conflicts"] for r in results)
-    return {
-        "status": "seeded",
-        "documents_processed": len(results),
-        "total_conflicts_detected": total_conflicts,
-        "details": results,
-    }
+        return {
+            "status": "seeded",
+            "documents_processed": result["documents_processed"],
+            "total_conflicts_detected": result["total_conflicts"],
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── Webhooks ─────────────────────────────────────────────────────────
+
+@router.post("/webhooks", response_model=WebhookResponse)
+async def register_webhook_route(request: WebhookRegister, user_id: str = Depends(get_current_user)):
+    result = register_webhook(request.url, request.events)
+    return WebhookResponse(**result)
+
+
+@router.get("/webhooks")
+async def list_webhooks_route(user_id: str = Depends(get_current_user)):
+    return list_webhooks()
+
+
+@router.delete("/webhooks/{webhook_id}")
+async def delete_webhook_route(webhook_id: str, user_id: str = Depends(get_current_user)):
+    if delete_webhook(webhook_id):
+        return {"status": "deleted"}
+    raise HTTPException(status_code=404, detail="Webhook not found")
+
+
+# ─── Graph Management ────────────────────────────────────────────────
+
+@router.post("/entities")
+async def create_entity_route(entity: EntityCreate, user_id: str = Depends(get_current_user)):
+    try:
+        return create_entity(entity, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/entities")
+async def list_entities_route(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=50, ge=1, le=200),
+    user_id: str = Depends(get_current_user),
+):
+    try:
+        return list_entities(user_id, page, limit)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/entities/{entity_id}")
+async def get_entity_route(entity_id: str, user_id: str = Depends(get_current_user)):
+    try:
+        result = get_entity(entity_id, user_id)
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/relationships")
+async def create_relationship_route(rel: RelationshipCreate, user_id: str = Depends(get_current_user)):
+    try:
+        return create_relationship(rel, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/facts")
+async def create_fact_route(fact: FactCreate, user_id: str = Depends(get_current_user)):
+    try:
+        return create_fact(fact, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── Conflict Resolution ────────────────────────────────────────────
+
+@router.post("/resolve", response_model=ResolveResponse)
+async def resolve_conflict_route(request: ResolveRequest, user_id: str = Depends(get_current_user)):
+    try:
+        return resolve_conflict(request, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── Memory Sync ──────────────────────────────────────────────────────
+
+@router.post("/recall", response_model=RecallResponse)
+async def recall_route(request: RecallRequest, user_id: str = Depends(get_current_user)):
+    try:
+        return recall(request, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ─── Inference ────────────────────────────────────────────────────────
+
+@router.post("/predict", response_model=PredictResponse)
+async def predict_route(request: PredictRequest, user_id: str = Depends(get_current_user)):
+    try:
+        return predict(request, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/explain", response_model=ExplainResponse)
+async def explain_route(request: ExplainRequest, user_id: str = Depends(get_current_user)):
+    try:
+        return explain(request, user_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

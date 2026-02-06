@@ -1,3 +1,4 @@
+from __future__ import annotations
 from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
@@ -104,3 +105,90 @@ class WebhookResponse(BaseModel):
     url: str
     events: list[str]
     status: str
+
+
+# ─── Graph Management Models ─────────────────────────────────────────
+
+class EntityCreate(BaseModel):
+    name: str = Field(..., description="Entity name")
+    type: str = Field(default="Entity", description="Entity type")
+    properties: dict = Field(default_factory=dict, description="Additional properties")
+    source: Optional[str] = Field(default=None, description="Source identifier")
+
+
+class RelationshipCreate(BaseModel):
+    subject: str = Field(..., description="Source entity name")
+    relation: str = Field(..., description="Relationship type")
+    object: str = Field(..., description="Target entity name")
+    metadata: dict = Field(default_factory=dict, description="Relationship metadata")
+
+
+class FactCreate(BaseModel):
+    subject: str = Field(..., description="Subject entity")
+    predicate: str = Field(..., description="Predicate / relationship type")
+    object: str = Field(..., description="Object entity or value")
+    source: str = Field(..., description="Source identifier")
+    valid_from: Optional[str] = Field(default=None, description="Temporal validity start (YYYY-MM-DD)")
+    valid_to: Optional[str] = Field(default=None, description="Temporal validity end (YYYY-MM-DD)")
+
+
+# ─── Memory Sync Models ──────────────────────────────────────────────
+
+class RecallRequest(BaseModel):
+    query: str = Field(..., description="Natural language query to recall context for")
+    limit: int = Field(default=10, ge=1, le=50, description="Max memories to return")
+    include_conflicts: bool = Field(default=True, description="Include conflicting memories")
+
+
+class RecallResponse(BaseModel):
+    query: str
+    memories: list[dict] = []
+    context_summary: str = ""
+    conflicts: list[dict] = []
+    sources: list[str] = []
+
+
+# ─── Inference Models ─────────────────────────────────────────────────
+
+class PredictRequest(BaseModel):
+    entity_id: str = Field(..., description="Entity to predict about")
+    question: Optional[str] = Field(default=None, description="Specific prediction question")
+    depth: int = Field(default=3, ge=1, le=5, description="Graph traversal depth")
+
+
+class PredictResponse(BaseModel):
+    entity_id: str
+    predictions: list[dict] = []
+    graph_context: list[dict] = []
+
+
+class ExplainRequest(BaseModel):
+    question: str = Field(..., description="Question to explain reasoning for")
+    context: Optional[str] = Field(default=None, description="Additional context")
+
+
+class ExplainResponse(BaseModel):
+    question: str
+    explanation: str = ""
+    evidence_chain: list[dict] = []
+    confidence: float = 0.0
+    sources: list[str] = []
+
+
+# ─── Conflict Resolution Models ─────────────────────────────────────
+
+class ResolveRequest(BaseModel):
+    entity: str = Field(..., description="Entity name with the conflict")
+    property: str = Field(..., description="The conflicted property / relation type")
+    winning_value: str = Field(..., description="The authoritative value to keep")
+    winning_source: str = Field(..., description="Source that is deemed authoritative")
+    reason: Optional[str] = Field(default=None, description="Why this resolution was chosen")
+
+
+class ResolveResponse(BaseModel):
+    entity: str
+    property: str
+    resolved_value: str
+    resolved_source: str
+    status: str
+    conflicts_remaining: int = 0

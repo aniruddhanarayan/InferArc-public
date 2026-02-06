@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 class ReasoningState(TypedDict):
     query: str
+    user_id: str
     entities_found: list[str]
     paths_explored: list[str]
     conflicts: list[dict]
@@ -37,6 +38,7 @@ def traverse_graph(state: ReasoningState) -> ReasoningState:
     from app.services.ingestion import get_memory_store
 
     driver = get_driver()
+    user_id = state["user_id"]
     paths = []
 
     if driver:
@@ -44,14 +46,14 @@ def traverse_graph(state: ReasoningState) -> ReasoningState:
             for entity in state["entities_found"]:
                 result = session.run(
                     """
-                    MATCH (e:Entity)-[r]->(o)
+                    MATCH (e:Entity {user_id: $user_id})-[r]->(o)
                     WHERE toLower(e.name) CONTAINS toLower($entity)
                     RETURN e.name as subject, type(r) as relation,
                            o.name as object, o.value as val,
                            r.source as source, r.event_time as event_time
                     LIMIT 20
                     """,
-                    entity=entity,
+                    entity=entity, user_id=user_id,
                 )
                 for record in result:
                     obj = record["object"] or record["val"] or "?"
@@ -59,7 +61,7 @@ def traverse_graph(state: ReasoningState) -> ReasoningState:
                     if path not in paths:
                         paths.append(path)
     else:
-        store = get_memory_store()
+        store = get_memory_store(user_id)
         for entity in state["entities_found"]:
             for rel in store["relationships"]:
                 if (entity.lower() in rel["subject"].lower() or
@@ -76,7 +78,7 @@ def traverse_graph(state: ReasoningState) -> ReasoningState:
 def check_conflicts(state: ReasoningState) -> ReasoningState:
     """Step 3: Detect semantic conflicts in traversed paths."""
     from app.services.ingestion import get_memory_store
-    store = get_memory_store()
+    store = get_memory_store(state["user_id"])
 
     conflicts = []
     for key, data in store["entities"].items():
@@ -142,12 +144,13 @@ def build_reasoning_graph():
         return None
 
 
-def run_reasoning_pipeline(query: str, depth: int = 2) -> dict:
+def run_reasoning_pipeline(query: str, depth: int = 2, user_id: str = "") -> dict:
     """Execute the reasoning pipeline."""
     graph = build_reasoning_graph()
 
     initial_state: ReasoningState = {
         "query": query,
+        "user_id": user_id,
         "entities_found": [],
         "paths_explored": [],
         "conflicts": [],

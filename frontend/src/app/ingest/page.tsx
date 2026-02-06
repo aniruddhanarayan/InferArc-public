@@ -4,8 +4,10 @@ import { useState } from "react";
 import { FileText, Plus, Check, AlertTriangle } from "lucide-react";
 import { ingestData, bulkIngest, type IngestResponse } from "@/lib/api";
 import { useToast } from "@/components/Toast";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 
 export default function IngestPage() {
+  const { loading: authLoading, authenticated } = useRequireAuth();
   const [source, setSource] = useState("");
   const [content, setContent] = useState("");
   const [department, setDepartment] = useState("");
@@ -91,6 +93,14 @@ export default function IngestPage() {
       setLoading(false);
     }
   };
+
+  if (authLoading || !authenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">

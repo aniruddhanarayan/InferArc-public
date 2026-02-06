@@ -1,9 +1,11 @@
+from __future__ import annotations
 import re
 import uuid
 import logging
 from app.core.database import get_driver
 from app.models.schemas import ReasonRequest, ReasonResponse, GraphNode, GraphEdge
 from app.graph.reasoning_graph import run_reasoning_pipeline
+from app.services.recall import _confidence_decay
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +21,7 @@ def _extract_search_keywords(query: str) -> list[str]:
     return list(set(k.lower() for k in keywords))
 
 
-def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
+def _query_neo4j_graph(query: str, depth: int, user_id: str) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
     """Query Neo4j for related subgraph using multi-hop traversal."""
     driver = get_driver()
     nodes = []
@@ -29,25 +31,41 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
     seen_edges = set()
 
     if not driver:
-        return _query_memory_graph(query, depth)
+        return _query_memory_graph(query, depth, user_id)
 
     keywords = _extract_search_keywords(query)
     if not keywords:
         return nodes, edges, conflicts
+
+    def _node_label(props: dict, neo4j_labels: list[str] | None = None) -> str:
+        """Resolve a human-readable label for any node type."""
+        if "Episode" in (neo4j_labels or []):
+            return props.get("source", props.get("department", "Episode"))
+        return props.get("name", props.get("value", props.get("source", "?")))
+
+    def _node_type(props: dict, neo4j_labels: list[str] | None = None) -> str:
+        labels = neo4j_labels or []
+        if "Episode" in labels:
+            return "Episode"
+        return props.get("type", "Entity")
 
     # Try APOC-based subgraph expansion first
     try:
         with driver.session() as session:
             result = session.run(
                 """
-                MATCH (e:Entity)
+                MATCH (e:Entity {user_id: $user_id})
                 WHERE any(kw IN $keywords WHERE toLower(e.name) CONTAINS kw)
                 WITH e LIMIT 10
-                CALL apoc.path.subgraphAll(e, {maxLevel: $hops})
+                CALL apoc.path.subgraphAll(e, {
+                    maxLevel: $hops,
+                    relationshipFilter: '>|<',
+                    labelFilter: '-Episode'
+                })
                 YIELD nodes AS pathNodes, relationships AS pathRels
                 RETURN pathNodes, pathRels
                 """,
-                keywords=keywords, hops=depth,
+                keywords=keywords, hops=depth, user_id=user_id,
             )
 
             for record in result:
@@ -56,11 +74,14 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
                     if nid not in seen_nodes:
                         seen_nodes.add(nid)
                         props = dict(node)
+                        labels = list(node.labels) if hasattr(node, "labels") else []
                         has_conflict = props.pop("has_conflict", False)
+                        label = _node_label(props, labels)
+                        ntype = _node_type(props, labels)
                         nodes.append(GraphNode(
                             id=nid,
-                            label=props.get("name", props.get("value", "Unknown")),
-                            type=props.get("type", "Entity"),
+                            label=label,
+                            type=ntype,
                             properties=props,
                             has_conflict=bool(has_conflict),
                             valid_at=props.get("created_at"),
@@ -69,8 +90,8 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
                         if has_conflict:
                             conflicts.append({
                                 "node_id": nid,
-                                "entity": props.get("name", "Unknown"),
-                                "message": f"Conflicting data detected for {props.get('name', 'entity')}",
+                                "entity": label,
+                                "message": f"Conflicting data detected for {label}",
                             })
 
                 for rel in record["pathRels"]:
@@ -88,19 +109,21 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
     except Exception as e:
         logger.debug("APOC subgraph query failed: %s", e)
 
-    # Fallback: simpler query without APOC
+    # Fallback: simpler query without APOC — skip MENTIONED_IN to avoid Episode noise
     if not nodes:
         with driver.session() as session:
             result = session.run(
                 """
-                MATCH (e:Entity)
+                MATCH (e:Entity {user_id: $user_id})
                 WHERE any(kw IN $keywords WHERE toLower(e.name) CONTAINS kw)
                 WITH e LIMIT 10
                 OPTIONAL MATCH path = (e)-[*1..%d]-(connected)
+                WHERE NONE(r IN relationships(path) WHERE type(r) = 'MENTIONED_IN')
+                  AND NOT connected:Episode
                 WITH e, connected, relationships(path) as rels
                 RETURN e, connected, rels
                 """ % min(depth, 3),
-                keywords=keywords,
+                keywords=keywords, user_id=user_id,
             )
 
             for record in result:
@@ -109,11 +132,14 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
                 if eid not in seen_nodes:
                     seen_nodes.add(eid)
                     props = dict(e)
+                    labels = list(e.labels) if hasattr(e, "labels") else []
                     has_conflict = props.pop("has_conflict", False)
+                    label = _node_label(props, labels)
+                    ntype = _node_type(props, labels)
                     nodes.append(GraphNode(
                         id=eid,
-                        label=props.get("name", "Unknown"),
-                        type=props.get("type", "Entity"),
+                        label=label,
+                        type=ntype,
                         properties=props,
                         has_conflict=bool(has_conflict),
                         valid_at=props.get("created_at"),
@@ -126,11 +152,14 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
                     if cid not in seen_nodes:
                         seen_nodes.add(cid)
                         cprops = dict(c)
+                        clabels = list(c.labels) if hasattr(c, "labels") else []
                         c_conflict = cprops.pop("has_conflict", False)
+                        clabel = _node_label(cprops, clabels)
+                        ctype = _node_type(cprops, clabels)
                         nodes.append(GraphNode(
                             id=cid,
-                            label=cprops.get("name", cprops.get("value", "Unknown")),
-                            type=cprops.get("type", "Entity"),
+                            label=clabel,
+                            type=ctype,
                             properties=cprops,
                             has_conflict=bool(c_conflict),
                             valid_at=cprops.get("created_at"),
@@ -154,10 +183,10 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
     return nodes, edges, conflicts
 
 
-def _query_memory_graph(query: str, depth: int) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
-    """Fallback: query in-memory graph store."""
+def _query_memory_graph(query: str, depth: int, user_id: str) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
+    """Fallback: query in-memory graph store for a specific user."""
     from app.services.ingestion import get_memory_store
-    store = get_memory_store()
+    store = get_memory_store(user_id)
     nodes = []
     edges = []
     conflicts = []
@@ -228,13 +257,13 @@ def _query_memory_graph(query: str, depth: int) -> tuple[list[GraphNode], list[G
     return nodes, edges, conflicts
 
 
-def reason(request: ReasonRequest) -> ReasonResponse:
+def reason(request: ReasonRequest, user_id: str) -> ReasonResponse:
     """Execute a reasoning query across the knowledge graph."""
-    nodes, edges, conflicts = _query_neo4j_graph(request.query, request.depth)
+    nodes, edges, conflicts = _query_neo4j_graph(request.query, request.depth, user_id)
 
     # Run LangGraph pipeline for enhanced reasoning
     try:
-        pipeline_result = run_reasoning_pipeline(request.query, request.depth)
+        pipeline_result = run_reasoning_pipeline(request.query, request.depth, user_id)
     except Exception as e:
         logger.warning("LangGraph pipeline failed: %s", e)
         pipeline_result = {"paths_explored": [], "conflicts": [], "answer": "", "confidence": 0.0}
@@ -284,7 +313,16 @@ def reason(request: ReasonRequest) -> ReasonResponse:
     else:
         answer = f"No relevant entities found for '{request.query}'. Try ingesting related data first."
 
-    confidence = 0.85 if nodes and not conflicts else 0.4 if conflicts else 0.0
+    # Compute base confidence with temporal decay weighting
+    if nodes and not conflicts:
+        # Average decay factor across all nodes' timestamps
+        decay_scores = [_confidence_decay(n.valid_at or "") for n in nodes]
+        avg_decay = sum(decay_scores) / len(decay_scores)
+        confidence = round(0.85 * avg_decay, 3)
+    elif conflicts:
+        confidence = 0.4
+    else:
+        confidence = 0.0
     pipeline_confidence = pipeline_result.get("confidence", 0.0)
     if pipeline_confidence > confidence:
         confidence = pipeline_confidence

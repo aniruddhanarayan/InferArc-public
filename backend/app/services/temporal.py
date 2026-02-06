@@ -1,3 +1,4 @@
+from __future__ import annotations
 import logging
 from app.core.database import get_driver
 from app.models.schemas import DiffRequest, DiffResponse, StateChange
@@ -5,19 +6,19 @@ from app.models.schemas import DiffRequest, DiffResponse, StateChange
 logger = logging.getLogger(__name__)
 
 
-def _diff_neo4j(request: DiffRequest) -> DiffResponse:
+def _diff_neo4j(request: DiffRequest, user_id: str) -> DiffResponse:
     """Query Neo4j for temporal state changes of an entity."""
     driver = get_driver()
     changes = []
     conflicts_count = 0
 
     if not driver:
-        return _diff_memory(request)
+        return _diff_memory(request, user_id)
 
     with driver.session() as session:
         result = session.run(
             """
-            MATCH (e:Entity)-[r]->(v)
+            MATCH (e:Entity {user_id: $user_id})-[r]->(v)
             WHERE (e.name = $entity_id OR e.entity_id = $entity_id
                    OR toLower(e.name) CONTAINS toLower($entity_id))
             AND r.event_time >= $start AND r.event_time <= $end
@@ -30,6 +31,7 @@ def _diff_neo4j(request: DiffRequest) -> DiffResponse:
             entity_id=request.entity_id,
             start=request.start_date,
             end=request.end_date,
+            user_id=user_id,
         )
 
         entity_name = request.entity_id
@@ -63,10 +65,10 @@ def _diff_neo4j(request: DiffRequest) -> DiffResponse:
     )
 
 
-def _diff_memory(request: DiffRequest) -> DiffResponse:
+def _diff_memory(request: DiffRequest, user_id: str) -> DiffResponse:
     """Fallback: query in-memory store for entity timeline."""
     from app.services.ingestion import get_memory_store
-    store = get_memory_store()
+    store = get_memory_store(user_id)
     changes = []
     conflicts_count = 0
     entity_name = request.entity_id
@@ -107,5 +109,5 @@ def _diff_memory(request: DiffRequest) -> DiffResponse:
     )
 
 
-def diff(request: DiffRequest) -> DiffResponse:
-    return _diff_neo4j(request)
+def diff(request: DiffRequest, user_id: str) -> DiffResponse:
+    return _diff_neo4j(request, user_id)

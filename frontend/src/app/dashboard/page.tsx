@@ -12,11 +12,12 @@ import {
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Search, Database, AlertTriangle, ArrowRight, Download, Upload, Maximize2, Lock, Unlock, ZoomIn, ZoomOut } from "lucide-react";
-import { reason, seedDemoData, getStats, exportGraphJSON, bulkIngest, type IngestRequest, type GraphNode as APINode, type StatsResponse } from "@/lib/api";
+import { Search, Database, AlertTriangle, ArrowRight, Download, Upload, Maximize2, Lock, Unlock, ZoomIn, ZoomOut, CheckCircle2, Sparkles, MessageCircleQuestion } from "lucide-react";
+import { reason, seedDemoData, getStats, exportGraphJSON, bulkIngest, predict, explain, type IngestRequest, type GraphNode as APINode, type StatsResponse, type PredictResponse, type ExplainResponse } from "@/lib/api";
 import GraphNodeComponent from "@/components/GraphNode";
 import { NodeSidebar } from "@/components/NodeSidebar";
 import { useToast } from "@/components/Toast";
+import { useRequireAuth } from "@/lib/useRequireAuth";
 
 function layoutNodes(apiNodes: APINode[]): Node[] {
   const cols = Math.ceil(Math.sqrt(apiNodes.length));
@@ -66,6 +67,7 @@ function GraphControls({ locked, onToggleLock }: { locked: boolean; onToggleLock
 }
 
 export default function DashboardPage() {
+  const { loading: authLoading, authenticated } = useRequireAuth();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
@@ -82,6 +84,11 @@ export default function DashboardPage() {
   const [locked, setLocked] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
+  const [uploadDone, setUploadDone] = useState(false);
+  const [predicting, setPredicting] = useState(false);
+  const [predictResult, setPredictResult] = useState<PredictResponse | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  const [explainResult, setExplainResult] = useState<ExplainResponse | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -91,8 +98,10 @@ export default function DashboardPage() {
   const nodeTypes = useMemo(() => ({ graphNode: GraphNodeComponent }), []);
 
   useEffect(() => {
-    getStats().then(setStats).catch(() => {});
-  }, []);
+    if (authenticated) {
+      getStats().then(setStats).catch(() => {});
+    }
+  }, [authenticated]);
 
   const filteredNodes = useMemo(() => {
     return nodes.filter((n) => {
@@ -149,8 +158,8 @@ export default function DashboardPage() {
       setSeeded(true);
       toast("Demo data seeded successfully", "success");
       getStats().then(setStats).catch(() => {});
-    } catch {
-      toast("Seed failed", "error");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Seed failed", "error");
     } finally {
       setSeeding(false);
     }
@@ -242,17 +251,59 @@ export default function DashboardPage() {
           `Uploaded ${totalDocs} docs — ${totalRels} relationships, ${totalConflicts} conflicts`,
           totalConflicts > 0 ? "info" : "success"
         );
-        getStats().then(setStats).catch(() => {});
-      } catch (err) {
-        toast(err instanceof Error ? err.message : "Upload failed", "error");
-      } finally {
+        // Refresh stats immediately after upload
+        const freshStats = await getStats().catch(() => null);
+        if (freshStats) setStats(freshStats);
+
+        // Show "Done" state briefly on the button
         setUploading(false);
         setUploadProgress("");
+        setUploadDone(true);
+        setTimeout(() => setUploadDone(false), 3000);
+      } catch (err) {
+        toast(err instanceof Error ? err.message : "Upload failed", "error");
+        setUploading(false);
+        setUploadProgress("");
+      } finally {
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
     [toast]
   );
+
+  const handlePredict = useCallback(async () => {
+    if (!selectedNode) {
+      toast("Select a node first to predict", "info");
+      return;
+    }
+    setPredicting(true);
+    setPredictResult(null);
+    try {
+      const res = await predict(selectedNode.label, query || undefined);
+      setPredictResult(res);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Predict failed", "error");
+    } finally {
+      setPredicting(false);
+    }
+  }, [selectedNode, query, toast]);
+
+  const handleExplain = useCallback(async () => {
+    if (!answer) {
+      toast("Run a query first to explain", "info");
+      return;
+    }
+    setExplaining(true);
+    setExplainResult(null);
+    try {
+      const res = await explain(query, answer);
+      setExplainResult(res);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Explain failed", "error");
+    } finally {
+      setExplaining(false);
+    }
+  }, [query, answer, toast]);
 
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -261,6 +312,14 @@ export default function DashboardPage() {
     },
     [apiNodes]
   );
+
+  if (authLoading || !authenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
@@ -287,7 +346,7 @@ export default function DashboardPage() {
               <p className="text-xl font-semibold text-neutral-900 dark:text-white">{stats.relationship_count}</p>
             </div>
             <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">Conflicts</p>
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">Total Conflicts</p>
               <p className={`text-xl font-semibold ${stats.conflict_count > 0 ? "text-red-600 dark:text-red-400" : "text-neutral-900 dark:text-white"}`}>
                 {stats.conflict_count}
               </p>
@@ -322,6 +381,24 @@ export default function DashboardPage() {
             {loading ? "Reasoning..." : "Reason"}
           </button>
           <button
+            onClick={handlePredict}
+            disabled={predicting || !selectedNode}
+            className="h-10 px-4 rounded-md text-sm font-medium border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            title={selectedNode ? `Predict: ${selectedNode.label}` : "Select a node first"}
+          >
+            <Sparkles size={14} />
+            {predicting ? "Predicting..." : "Predict"}
+          </button>
+          <button
+            onClick={handleExplain}
+            disabled={explaining || !answer}
+            className="h-10 px-4 rounded-md text-sm font-medium border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            title={answer ? "Explain reasoning" : "Run a query first"}
+          >
+            <MessageCircleQuestion size={14} />
+            {explaining ? "Explaining..." : "Explain"}
+          </button>
+          <button
             onClick={handleSeed}
             disabled={seeding || seeded}
             className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
@@ -346,10 +423,19 @@ export default function DashboardPage() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className={`h-10 px-4 rounded-md text-sm font-medium border transition-colors flex items-center gap-2 ${
+              uploadDone
+                ? "border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30"
+                : "border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed"
+            }`}
           >
-            <Upload size={14} />
-            {uploading ? (uploadProgress || "Uploading...") : "Upload Dataset"}
+            {uploadDone ? (
+              <><CheckCircle2 size={14} /> Upload Complete</>
+            ) : uploading ? (
+              <><Upload size={14} className="animate-pulse" /> {uploadProgress || "Uploading..."}</>
+            ) : (
+              <><Upload size={14} /> Upload Dataset</>
+            )}
           </button>
         </div>
 
@@ -381,12 +467,61 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Conflicts Banner */}
+        {/* Predict Result */}
+        {predictResult && !predicting && (
+          <div className="mb-6 p-4 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/20">
+            <h3 className="text-sm font-medium text-indigo-900 dark:text-indigo-200 mb-2 flex items-center gap-2">
+              <Sparkles size={14} />
+              Predictions for {predictResult.entity_id}
+            </h3>
+            <div className="space-y-2">
+              {predictResult.predictions.map((p, i) => (
+                <div key={i} className="text-sm text-indigo-800 dark:text-indigo-300">
+                  <p className="leading-relaxed">{(p as Record<string, unknown>).prediction as string}</p>
+                  {(p as Record<string, unknown>).confidence != null && (
+                    <span className="text-xs font-mono text-indigo-500 dark:text-indigo-400">
+                      confidence: {((p as Record<string, unknown>).confidence as number * 100).toFixed(0)}%
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Explain Result */}
+        {explainResult && !explaining && (
+          <div className="mb-6 p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
+            <div className="flex items-start justify-between mb-2">
+              <h3 className="text-sm font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                <MessageCircleQuestion size={14} />
+                Explanation
+              </h3>
+              <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+                {(explainResult.confidence * 100).toFixed(0)}% confidence
+              </span>
+            </div>
+            <pre className="text-sm text-amber-800 dark:text-amber-300 leading-relaxed whitespace-pre-wrap font-sans">
+              {explainResult.explanation}
+            </pre>
+            {explainResult.sources.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {explainResult.sources.map((s, i) => (
+                  <span key={i} className="text-xs px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Conflicts Banner — query-specific */}
         {conflicts.length > 0 && (
           <div className="mb-6 p-3 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 flex items-center gap-2">
             <AlertTriangle size={16} className="text-red-600 dark:text-red-400 shrink-0" />
             <p className="text-sm text-red-700 dark:text-red-300">
-              {conflicts.length} semantic conflict{conflicts.length > 1 ? "s" : ""} detected. Review flagged nodes in the graph.
+              {conflicts.length} conflict{conflicts.length > 1 ? "s" : ""} related to this query{stats && stats.conflict_count > conflicts.length ? ` (${stats.conflict_count} total in graph)` : ""}. Review flagged nodes.
             </p>
           </div>
         )}

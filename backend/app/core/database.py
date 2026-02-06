@@ -7,11 +7,13 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 _driver = None
+_driver_checked = False
 
 
 def get_driver():
-    global _driver
-    if _driver is None:
+    global _driver, _driver_checked
+    if not _driver_checked:
+        _driver_checked = True
         try:
             _driver = GraphDatabase.driver(
                 settings.neo4j_uri,
@@ -26,10 +28,11 @@ def get_driver():
 
 
 def close_driver():
-    global _driver
+    global _driver, _driver_checked
     if _driver:
         _driver.close()
-        _driver = None
+    _driver = None
+    _driver_checked = False
 
 
 def init_constraints():
@@ -48,4 +51,12 @@ def init_constraints():
         session.run(
             "CREATE INDEX episode_time IF NOT EXISTS "
             "FOR (ep:Episode) ON (ep.event_time)"
+        )
+        session.run(
+            "CREATE INDEX entity_user IF NOT EXISTS "
+            "FOR (e:Entity) ON (e.user_id)"
+        )
+        session.run(
+            "CREATE INDEX episode_user IF NOT EXISTS "
+            "FOR (ep:Episode) ON (ep.user_id)"
         )

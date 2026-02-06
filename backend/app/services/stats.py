@@ -1,28 +1,33 @@
+from __future__ import annotations
 from app.core.database import get_driver
 from app.services.ingestion import get_memory_store
 from app.models.schemas import StatsResponse
 
 
-def get_stats() -> StatsResponse:
+def get_stats(user_id: str) -> StatsResponse:
     driver = get_driver()
 
     if driver:
         with driver.session() as session:
             entity_count = session.run(
-                "MATCH (e:Entity) RETURN count(e) as c"
+                "MATCH (e:Entity {user_id: $user_id}) RETURN count(e) as c",
+                user_id=user_id,
             ).single()["c"]
             rel_count = session.run(
-                "MATCH ()-[r]->() WHERE type(r) <> 'MENTIONED_IN' RETURN count(r) as c"
+                "MATCH (e:Entity {user_id: $user_id})-[r]->() WHERE type(r) <> 'MENTIONED_IN' RETURN count(r) as c",
+                user_id=user_id,
             ).single()["c"]
             conflict_count = session.run(
-                "MATCH (e:Entity {has_conflict: true}) RETURN count(e) as c"
+                "MATCH (e:Entity {user_id: $user_id, has_conflict: true}) RETURN count(e) as c",
+                user_id=user_id,
             ).single()["c"]
             dept_result = session.run(
                 """
-                MATCH (ep:Episode)
+                MATCH (ep:Episode {user_id: $user_id})
                 WHERE ep.department IS NOT NULL AND ep.department <> ''
                 RETURN ep.department as dept, count(ep) as c
-                """
+                """,
+                user_id=user_id,
             )
             dept_breakdown = {r["dept"]: r["c"] for r in dept_result if r["dept"]}
 
@@ -33,7 +38,7 @@ def get_stats() -> StatsResponse:
             department_breakdown=dept_breakdown,
         )
     else:
-        store = get_memory_store()
+        store = get_memory_store(user_id)
         entities = set()
         conflicts = 0
         dept_breakdown: dict[str, int] = {}
