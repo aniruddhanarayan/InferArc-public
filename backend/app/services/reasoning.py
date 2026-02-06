@@ -1,3 +1,4 @@
+import re
 import uuid
 import logging
 from app.core.database import get_driver
@@ -5,6 +6,17 @@ from app.models.schemas import ReasonRequest, ReasonResponse, GraphNode, GraphEd
 from app.graph.reasoning_graph import run_reasoning_pipeline
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_search_keywords(query: str) -> list[str]:
+    """Extract meaningful search keywords from a natural-language query."""
+    # Grab multi-word capitalized phrases first (e.g. "Wireless Headphones Pro")
+    keywords = re.findall(r'[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*', query)
+    # Also grab individual capitalized words longer than 3 chars
+    keywords += [w.rstrip("?.,!") for w in query.split() if len(w) > 3 and w[0].isupper()]
+    if not keywords:
+        keywords = [w for w in query.lower().split() if len(w) > 3]
+    return list(set(k.lower() for k in keywords))
 
 
 def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[GraphEdge], list[dict]]:
@@ -19,56 +31,62 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
     if not driver:
         return _query_memory_graph(query, depth)
 
-    with driver.session() as session:
-        # Find relevant entities matching the query
-        result = session.run(
-            """
-            MATCH (e:Entity)
-            WHERE toLower(e.name) CONTAINS toLower($query)
-               OR toLower(e.value) CONTAINS toLower($query)
-            WITH e LIMIT 5
-            CALL apoc.path.subgraphAll(e, {maxLevel: $depth})
-            YIELD nodes AS pathNodes, relationships AS pathRels
-            RETURN pathNodes, pathRels
-            """,
-            query=query, depth=depth,
-        )
+    keywords = _extract_search_keywords(query)
+    if not keywords:
+        return nodes, edges, conflicts
 
-        for record in result:
-            for node in record["pathNodes"]:
-                nid = str(node.element_id)
-                if nid not in seen_nodes:
-                    seen_nodes.add(nid)
-                    props = dict(node)
-                    has_conflict = props.pop("has_conflict", False)
-                    nodes.append(GraphNode(
-                        id=nid,
-                        label=props.get("name", props.get("value", "Unknown")),
-                        type=props.get("type", "Entity"),
-                        properties=props,
-                        has_conflict=bool(has_conflict),
-                        valid_at=props.get("created_at"),
-                        source=props.get("source"),
-                    ))
-                    if has_conflict:
-                        conflicts.append({
-                            "node_id": nid,
-                            "entity": props.get("name", "Unknown"),
-                            "message": f"Conflicting data detected for {props.get('name', 'entity')}",
-                        })
+    # Try APOC-based subgraph expansion first
+    try:
+        with driver.session() as session:
+            result = session.run(
+                """
+                MATCH (e:Entity)
+                WHERE any(kw IN $keywords WHERE toLower(e.name) CONTAINS kw)
+                WITH e LIMIT 10
+                CALL apoc.path.subgraphAll(e, {maxLevel: $hops})
+                YIELD nodes AS pathNodes, relationships AS pathRels
+                RETURN pathNodes, pathRels
+                """,
+                keywords=keywords, hops=depth,
+            )
 
-            for rel in record["pathRels"]:
-                eid = str(rel.element_id)
-                if eid not in seen_edges:
-                    seen_edges.add(eid)
-                    props = dict(rel)
-                    edges.append(GraphEdge(
-                        id=eid,
-                        source=str(rel.start_node.element_id),
-                        target=str(rel.end_node.element_id),
-                        label=props.get("type", rel.type),
-                        properties=props,
-                    ))
+            for record in result:
+                for node in record["pathNodes"]:
+                    nid = str(node.element_id)
+                    if nid not in seen_nodes:
+                        seen_nodes.add(nid)
+                        props = dict(node)
+                        has_conflict = props.pop("has_conflict", False)
+                        nodes.append(GraphNode(
+                            id=nid,
+                            label=props.get("name", props.get("value", "Unknown")),
+                            type=props.get("type", "Entity"),
+                            properties=props,
+                            has_conflict=bool(has_conflict),
+                            valid_at=props.get("created_at"),
+                            source=props.get("source"),
+                        ))
+                        if has_conflict:
+                            conflicts.append({
+                                "node_id": nid,
+                                "entity": props.get("name", "Unknown"),
+                                "message": f"Conflicting data detected for {props.get('name', 'entity')}",
+                            })
+
+                for rel in record["pathRels"]:
+                    eid = str(rel.element_id)
+                    if eid not in seen_edges:
+                        seen_edges.add(eid)
+                        props = dict(rel)
+                        edges.append(GraphEdge(
+                            id=eid,
+                            source=str(rel.start_node.element_id),
+                            target=str(rel.end_node.element_id),
+                            label=props.get("type", rel.type),
+                            properties=props,
+                        ))
+    except Exception as e:
+        logger.debug("APOC subgraph query failed: %s", e)
 
     # Fallback: simpler query without APOC
     if not nodes:
@@ -76,13 +94,13 @@ def _query_neo4j_graph(query: str, depth: int) -> tuple[list[GraphNode], list[Gr
             result = session.run(
                 """
                 MATCH (e:Entity)
-                WHERE toLower(e.name) CONTAINS toLower($query)
-                WITH e LIMIT 5
+                WHERE any(kw IN $keywords WHERE toLower(e.name) CONTAINS kw)
+                WITH e LIMIT 10
                 OPTIONAL MATCH path = (e)-[*1..%d]-(connected)
                 WITH e, connected, relationships(path) as rels
                 RETURN e, connected, rels
                 """ % min(depth, 3),
-                query=query,
+                keywords=keywords,
             )
 
             for record in result:
@@ -144,15 +162,19 @@ def _query_memory_graph(query: str, depth: int) -> tuple[list[GraphNode], list[G
     edges = []
     conflicts = []
     seen = set()
-    query_lower = query.lower()
+
+    keywords_lower = _extract_search_keywords(query)
+
+    def _matches(text: str) -> bool:
+        text_l = text.lower()
+        return any(kw in text_l for kw in keywords_lower)
 
     for rel in store["relationships"]:
         subject = rel["subject"]
         obj = rel["object"]
-        if (query_lower in subject.lower() or
-            query_lower in obj.lower() or
-            query_lower in rel.get("source", "").lower() or
-            query_lower in rel.get("relation", "").lower()):
+        if (_matches(subject) or _matches(obj) or
+            _matches(rel.get("source", "")) or
+            _matches(rel.get("relation", ""))):
 
             sid = f"node_{subject.replace(' ', '_').lower()}"
             oid = f"node_{obj.replace(' ', '_').lower()}"

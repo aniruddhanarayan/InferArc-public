@@ -17,10 +17,11 @@ def _diff_neo4j(request: DiffRequest) -> DiffResponse:
     with driver.session() as session:
         result = session.run(
             """
-            MATCH (e:Entity)-[r:RELATION]->(v)
-            WHERE e.name = $entity_id OR e.entity_id = $entity_id
+            MATCH (e:Entity)-[r]->(v)
+            WHERE (e.name = $entity_id OR e.entity_id = $entity_id
+                   OR toLower(e.name) CONTAINS toLower($entity_id))
             AND r.event_time >= $start AND r.event_time <= $end
-            RETURN e.name as entity_name, r.type as property,
+            RETURN e.name as entity_name, type(r) as property,
                    v.name as value, v.value as val,
                    r.event_time as timestamp, r.source as source,
                    r.has_conflict as has_conflict

@@ -127,18 +127,18 @@ def build_reasoning_graph():
         workflow = StateGraph(ReasoningState)
         workflow.add_node("extract", extract_entities)
         workflow.add_node("traverse", traverse_graph)
-        workflow.add_node("conflicts", check_conflicts)
+        workflow.add_node("detect_conflicts", check_conflicts)
         workflow.add_node("synthesize", synthesize_answer)
 
         workflow.set_entry_point("extract")
         workflow.add_edge("extract", "traverse")
-        workflow.add_edge("traverse", "conflicts")
-        workflow.add_edge("conflicts", "synthesize")
+        workflow.add_edge("traverse", "detect_conflicts")
+        workflow.add_edge("detect_conflicts", "synthesize")
         workflow.add_edge("synthesize", END)
 
         return workflow.compile()
-    except ImportError:
-        logger.warning("LangGraph not available, using sequential pipeline")
+    except Exception as e:
+        logger.warning("LangGraph pipeline build failed (%s), using sequential fallback", e)
         return None
 
 

@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Zap, Crown, Building, Mail, Loader2, ShieldCheck, RotateCcw } from "lucide-react";
+import { Check, Zap, Crown, Loader2, ShieldCheck } from "lucide-react";
 import { useToast } from "@/components/Toast";
 
 interface PricingPlan {
@@ -27,8 +27,8 @@ const STORAGE_KEY = "inferarc_subscription";
 
 const plans: PricingPlan[] = [
   {
-    name: "Starter",
-    price: 7,
+    name: "Basic",
+    price: 7.99,
     duration: "Monthly",
     description: "For solo analysts exploring graph-based knowledge reasoning.",
     features: [
@@ -39,60 +39,28 @@ const plans: PricingPlan[] = [
       "In-memory graph store",
       "Community support",
     ],
-    link: "https://buy.stripe.com/test_cNi00jcVI1uZ5zn58F53O02",
+    link: "https://buy.stripe.com/test_00w4gzdZM0qV7HvbgN53O00",
     icon: Zap,
   },
   {
-    name: "Team",
-    price: 20,
-    duration: "Monthly",
-    description: "For cross-functional teams that need auditable AI reasoning.",
+    name: "Premium",
+    price: 49,
+    duration: "Yearly",
+    description: "For cross-functional teams that need auditable AI reasoning at scale.",
     features: [
-      "2,000 document ingestions / month",
+      "Unlimited document ingestions",
       "Unlimited reasoning queries",
       "Bulk document ingestion",
       "CSV & JSON graph export",
       "Full temporal diff engine",
       "Neo4j persistent graph backend",
+      "LangGraph multi-step reasoning pipeline",
       "Webhook conflict alerts",
       "Priority email support",
     ],
     popular: true,
-    link: "https://buy.stripe.com/test_bJe00j6xk8Xr9PD84B53O03",
+    link: "https://buy.stripe.com/test_5kQaEXcVIflP1j7esZ53O01",
     icon: Crown,
-  },
-  {
-    name: "Business",
-    price: 100,
-    duration: "Monthly",
-    description: "For organizations managing knowledge across departments at scale.",
-    features: [
-      "Everything in Team",
-      "Unlimited document ingestions",
-      "LangGraph multi-step reasoning pipeline",
-      "Dedicated Neo4j instance",
-      "Department-level conflict tracking",
-      "Graph statistics & analytics API",
-      "Dedicated account manager",
-    ],
-    link: "https://buy.stripe.com/test_14AdR93l81uZ5zn84B53O04",
-    icon: Building,
-  },
-  {
-    name: "Enterprise",
-    price: 0,
-    duration: "Custom",
-    description: "For regulated industries needing full audit trails and compliance.",
-    features: [
-      "Everything in Business",
-      "Custom entity extraction patterns",
-      "SSO & role-based access control",
-      "SLA guarantees (99.9% uptime)",
-      "On-premise / VPC deployment",
-      "Compliance export & audit logging",
-      "Dedicated onboarding & training",
-    ],
-    icon: Mail,
   },
 ];
 
@@ -138,12 +106,6 @@ function PricingContent() {
 
   const handlePaymentClick = useCallback(
     (plan: PricingPlan) => {
-      if (!plan.link) {
-        window.location.href = "mailto:enterprise@inferarc.dev?subject=Enterprise Plan Inquiry";
-        toast("Opening email client for Enterprise inquiry", "info");
-        return;
-      }
-
       if (subscription.isSubscribed && subscription.plan === plan.name) {
         toast(`You are already subscribed to the ${plan.name} plan`, "info");
         return;
@@ -164,23 +126,6 @@ function PricingContent() {
     },
     [subscription, toast]
   );
-
-  const simulatePayment = useCallback(
-    (planName: string) => {
-      const updated = saveSubscription(planName);
-      setSubscription(updated);
-      setProcessingPlan(null);
-      toast(`Demo: ${planName} plan activated instantly`, "success");
-    },
-    [toast]
-  );
-
-  const clearSubscription = useCallback(() => {
-    clearSubscriptionStorage();
-    setSubscription({ isSubscribed: false, plan: null, subscribedAt: null, sessionId: null });
-    setProcessingPlan(null);
-    toast("Subscription cleared", "info");
-  }, [toast]);
 
   const isCurrentPlan = (planName: string) =>
     subscription.isSubscribed && subscription.plan === planName;
@@ -241,7 +186,7 @@ function PricingContent() {
         )}
 
         {/* Tier cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-3xl mx-auto mb-12">
           {plans.map((plan) => {
             const isCurrent = isCurrentPlan(plan.name);
             const isProcessing = processingPlan === plan.name;
@@ -289,7 +234,7 @@ function PricingContent() {
                   </span>
                   {plan.price > 0 && (
                     <span className="text-sm text-neutral-500 dark:text-neutral-400">
-                      / mo
+                      / {plan.duration === "Yearly" ? "yr" : "mo"}
                     </span>
                   )}
                 </div>
@@ -339,47 +284,13 @@ function PricingContent() {
                       <Loader2 size={14} className="animate-spin" />
                       Processing...
                     </>
-                  ) : plan.link ? (
-                    `Get ${plan.name}`
                   ) : (
-                    "Contact Sales"
+                    `Get ${plan.name}`
                   )}
                 </button>
               </div>
             );
           })}
-        </div>
-
-        {/* Demo / testing controls */}
-        <div className="mb-10 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 p-5">
-          <h3 className="text-sm font-medium text-neutral-900 dark:text-white mb-1">
-            Quick Test (Demo Mode)
-          </h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-4">
-            Instantly simulate subscribing to any plan without going through Stripe checkout.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {plans
-              .filter((p) => p.link)
-              .map((plan) => (
-                <button
-                  key={plan.name}
-                  onClick={() => simulatePayment(plan.name)}
-                  className="px-3 py-1.5 text-xs rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-                >
-                  Activate {plan.name}
-                </button>
-              ))}
-            {subscription.isSubscribed && (
-              <button
-                onClick={clearSubscription}
-                className="px-3 py-1.5 text-xs rounded-md border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors flex items-center gap-1.5"
-              >
-                <RotateCcw size={12} />
-                Clear Subscription
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Footer note */}

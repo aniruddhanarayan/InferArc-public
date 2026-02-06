@@ -4,14 +4,15 @@ import { useState, useCallback, useMemo, useEffect } from "react";
 import {
   ReactFlow,
   Background,
-  Controls,
+  Panel,
   useNodesState,
   useEdgesState,
+  useReactFlow,
   type Node,
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Search, Database, AlertTriangle, ArrowRight, Download } from "lucide-react";
+import { Search, Database, AlertTriangle, ArrowRight, Download, Maximize2, Lock, Unlock, ZoomIn, ZoomOut } from "lucide-react";
 import { reason, seedDemoData, getStats, exportGraphJSON, type GraphNode as APINode, type StatsResponse } from "@/lib/api";
 import GraphNodeComponent from "@/components/GraphNode";
 import { NodeSidebar } from "@/components/NodeSidebar";
@@ -36,6 +37,34 @@ function layoutNodes(apiNodes: APINode[]): Node[] {
   }));
 }
 
+function GraphControls({ locked, onToggleLock }: { locked: boolean; onToggleLock: () => void }) {
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+
+  const btnClass =
+    "w-7 h-7 flex items-center justify-center rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors";
+
+  return (
+    <Panel position="bottom-left" className="flex flex-col gap-1 m-2!">
+      <button className={btnClass} onClick={() => zoomIn({ duration: 200 })} title="Zoom in">
+        <ZoomIn size={14} />
+      </button>
+      <button className={btnClass} onClick={() => zoomOut({ duration: 200 })} title="Zoom out">
+        <ZoomOut size={14} />
+      </button>
+      <button className={btnClass} onClick={() => fitView({ padding: 0.3, duration: 300 })} title="Fit view">
+        <Maximize2 size={14} />
+      </button>
+      <button
+        className={btnClass}
+        onClick={onToggleLock}
+        title={locked ? "Unlock nodes" : "Lock nodes"}
+      >
+        {locked ? <Lock size={14} /> : <Unlock size={14} />}
+      </button>
+    </Panel>
+  );
+}
+
 export default function DashboardPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
@@ -50,6 +79,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [filterType, setFilterType] = useState("all");
   const [filterConflict, setFilterConflict] = useState(false);
+  const [locked, setLocked] = useState(false);
   const { toast } = useToast();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([] as Node[]);
@@ -299,12 +329,14 @@ export default function DashboardPage() {
               onEdgesChange={onEdgesChange}
               onNodeClick={onNodeClick}
               nodeTypes={nodeTypes}
+              nodesDraggable={!locked}
+              nodesConnectable={!locked}
               fitView
               fitViewOptions={{ padding: 0.3 }}
-              className="[&_.react-flow__attribution]:hidden"
+              proOptions={{ hideAttribution: true }}
             >
               <Background color="#e5e7eb" gap={20} className="dark:!bg-neutral-900 [&>pattern>*]:!stroke-neutral-800" />
-              <Controls className="[&>button]:!bg-white [&>button]:dark:!bg-neutral-800 [&>button]:!border-neutral-200 [&>button]:dark:!border-neutral-700 [&>button]:!text-neutral-600 [&>button]:dark:!text-neutral-300" />
+              <GraphControls locked={locked} onToggleLock={() => setLocked((v) => !v)} />
             </ReactFlow>
           ) : (
             <div className="h-full flex items-center justify-center">
@@ -354,3 +386,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

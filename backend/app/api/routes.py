@@ -145,58 +145,120 @@ async def delete_webhook_route(webhook_id: str):
 
 @router.post("/seed")
 async def seed_demo_data():
-    """Seed the graph with demo data for the Decision Audit use case."""
+    """Seed the graph with a realistic supply-chain dataset that exercises
+    every relationship type and triggers cross-department conflicts."""
     demo_data = [
-        {
-            "source": "engineering_spec_v3.pdf",
-            "content": "Feature Alpha status is now Deprecated as of Q4 review.",
-            "metadata": {"department": "Engineering", "event_date": "2025-11-15"},
-        },
-        {
-            "source": "sales_playbook_q1.pdf",
-            "content": "Feature Alpha is Available for all Enterprise clients.",
-            "metadata": {"department": "Sales", "event_date": "2026-02-01"},
-        },
-        {
-            "source": "logistics_update.pdf",
-            "content": "Supplier Nexus delivery lead time is now 14 days.",
-            "metadata": {"department": "Logistics", "event_date": "2025-09-20"},
-        },
-        {
-            "source": "procurement_memo.pdf",
-            "content": "Supplier Nexus delivery lead time is now 21 days due to port delays.",
-            "metadata": {"department": "Procurement", "event_date": "2026-01-10"},
-        },
-        {
-            "source": "product_roadmap.pdf",
-            "content": "Project Orion depends on Feature Alpha for Q2 launch.",
-            "metadata": {"department": "Product", "event_date": "2026-01-20"},
-        },
-        {
-            "source": "hr_announcement.pdf",
-            "content": "Sarah Chen assigned to Project Orion as Tech Lead.",
-            "metadata": {"department": "HR", "event_date": "2025-12-01"},
-        },
-        {
-            "source": "finance_report.pdf",
-            "content": "Project Orion budget approved at $2.4M for FY2026.",
-            "metadata": {"department": "Finance", "event_date": "2025-10-15"},
-        },
-        {
-            "source": "vendor_contract.pdf",
-            "content": "Acme Corp supplies raw materials for Production Line B.",
-            "metadata": {"department": "Procurement", "event_date": "2025-08-01"},
-        },
-        {
-            "source": "quality_report.pdf",
-            "content": "Production Line B has quality rating of 94% pass rate.",
-            "metadata": {"department": "Quality", "event_date": "2025-12-20"},
-        },
-        {
-            "source": "customer_feedback.pdf",
-            "content": "Enterprise client Globex Corp purchased Premium Tier subscription.",
-            "metadata": {"department": "Sales", "event_date": "2026-01-05"},
-        },
+        # ── Status conflicts ─────────────────────────────────────────
+        {"source": "warehouse_log_q3.csv", "content": "Wireless Headphones Pro status is now In Stock after restocking.",
+         "metadata": {"department": "Logistics", "event_date": "2025-09-10"}},
+        {"source": "sales_report_q4.csv", "content": "Wireless Headphones Pro status is now Backordered due to demand spike.",
+         "metadata": {"department": "Sales", "event_date": "2025-09-10"}},
+
+        {"source": "vendor_update_aug.csv", "content": "Carbon Fiber Bike Frame status is now Available for Q4 shipment.",
+         "metadata": {"department": "Product", "event_date": "2025-08-22"}},
+        {"source": "qa_recall_sep.csv", "content": "Carbon Fiber Bike Frame status is now Recalled due to stress fracture defect.",
+         "metadata": {"department": "Quality", "event_date": "2025-09-15"}},
+
+        # ── Lead time conflicts ──────────────────────────────────────
+        {"source": "supplier_contract_globaltech.csv", "content": "Smart Thermostat V2 delivery lead time is 7 days from Globaltech.",
+         "metadata": {"department": "Procurement", "event_date": "2025-07-01"}},
+        {"source": "logistics_actual_oct.csv", "content": "Smart Thermostat V2 delivery lead time is 18 days due to customs delays.",
+         "metadata": {"department": "Logistics", "event_date": "2025-10-05"}},
+
+        {"source": "shipping_estimate_q2.csv", "content": "Running Shoes Elite delivery lead time is 3 days via express.",
+         "metadata": {"department": "Logistics", "event_date": "2025-06-15"}},
+        {"source": "dispatch_log_jul.csv", "content": "Running Shoes Elite delivery lead time is 12 days after carrier switch.",
+         "metadata": {"department": "Logistics", "event_date": "2025-07-20"}},
+
+        # ── Price conflicts ──────────────────────────────────────────
+        {"source": "pricing_sheet_q3.csv", "content": "Organic Protein Powder price set at $49 USD retail.",
+         "metadata": {"department": "Finance", "event_date": "2025-08-01"}},
+        {"source": "marketplace_listing_sep.csv", "content": "Organic Protein Powder price is $32 USD on discount marketplace.",
+         "metadata": {"department": "Sales", "event_date": "2025-09-20"}},
+
+        # ── Assignment relationships ─────────────────────────────────
+        {"source": "hr_roster_q3.csv", "content": "Marcus Rivera assigned to Project Falcon as Supply Chain Lead.",
+         "metadata": {"department": "HR", "event_date": "2025-07-15"}},
+        {"source": "hr_reorg_oct.csv", "content": "Elena Vasquez assigned to Project Falcon as Supply Chain Lead.",
+         "metadata": {"department": "HR", "event_date": "2025-10-01"}},
+
+        {"source": "team_allocation.csv", "content": "Priya Sharma assigned to Warehouse Automation as Tech Architect.",
+         "metadata": {"department": "HR", "event_date": "2025-08-10"}},
+
+        # ── Dependency chains ────────────────────────────────────────
+        {"source": "product_roadmap_q4.csv", "content": "Project Falcon depends on Smart Thermostat V2 sensor integration.",
+         "metadata": {"department": "Engineering", "event_date": "2025-09-01"}},
+        {"source": "engineering_spec_nov.csv", "content": "Warehouse Automation depends on Project Falcon for inventory API.",
+         "metadata": {"department": "Engineering", "event_date": "2025-11-10"}},
+        {"source": "infra_plan_dec.csv", "content": "Customer Portal V3 depends on Warehouse Automation for stock data.",
+         "metadata": {"department": "Engineering", "event_date": "2025-12-01"}},
+
+        # ── Supplier relationships ───────────────────────────────────
+        {"source": "vendor_directory_2025.csv", "content": "Shenzhen Microtech supplies Smart Thermostat V2 circuit boards.",
+         "metadata": {"department": "Procurement", "event_date": "2025-06-01"}},
+        {"source": "contract_renewal_oct.csv", "content": "Bavaria Carbon Works supplies Carbon Fiber Bike Frame raw material.",
+         "metadata": {"department": "Procurement", "event_date": "2025-10-15"}},
+        {"source": "supplier_onboard_aug.csv", "content": "Oregon Nutrition Labs supplies Organic Protein Powder base formula.",
+         "metadata": {"department": "Procurement", "event_date": "2025-08-05"}},
+        {"source": "logistics_vendor.csv", "content": "Fasttrack Logistics delivers Running Shoes Elite to West Coast.",
+         "metadata": {"department": "Logistics", "event_date": "2025-06-20"}},
+
+        # ── Purchase transactions ────────────────────────────────────
+        {"source": "enterprise_deal_q3.csv", "content": "Meridian Health Group purchased Organic Protein Powder for $12400 USD.",
+         "metadata": {"department": "Sales", "event_date": "2025-08-28"}},
+        {"source": "retail_order_sep.csv", "content": "Jessica Thornton purchased Running Shoes Elite for $189 USD.",
+         "metadata": {"department": "Sales", "event_date": "2025-09-03"}},
+        {"source": "b2b_order_oct.csv", "content": "Apex Fitness Corp purchased Carbon Fiber Bike Frame for $34000 USD.",
+         "metadata": {"department": "Sales", "event_date": "2025-10-12"}},
+        {"source": "bulk_po_nov.csv", "content": "Northwind Traders purchased Smart Thermostat V2 for $8750 USD.",
+         "metadata": {"department": "Sales", "event_date": "2025-11-05"}},
+
+        # ── Approval / sign-off ──────────────────────────────────────
+        {"source": "budget_approval_q3.csv", "content": "Project Falcon budget approved at $1.8M for FY2026.",
+         "metadata": {"department": "Finance", "event_date": "2025-09-01"}},
+        {"source": "exec_signoff_oct.csv", "content": "Warehouse Automation approved by Board for $3.2M investment.",
+         "metadata": {"department": "Finance", "event_date": "2025-10-20"}},
+
+        # ── Deadline tracking ────────────────────────────────────────
+        {"source": "pm_schedule_q4.csv", "content": "Project Falcon deadline is due by March 2026.",
+         "metadata": {"department": "Product", "event_date": "2025-10-01"}},
+        {"source": "exec_update_dec.csv", "content": "Warehouse Automation deadline due by June 2026.",
+         "metadata": {"department": "Product", "event_date": "2025-12-15"}},
+
+        # ── More status changes (temporal drift) ─────────────────────
+        {"source": "inventory_jan.csv", "content": "Running Shoes Elite status is now Active in all regions.",
+         "metadata": {"department": "Product", "event_date": "2025-06-01"}},
+        {"source": "compliance_nov.csv", "content": "Running Shoes Elite status is now Discontinued in EU market.",
+         "metadata": {"department": "Compliance", "event_date": "2025-11-20"}},
+
+        {"source": "launch_announcement.csv", "content": "Customer Portal V3 status is now In Development.",
+         "metadata": {"department": "Engineering", "event_date": "2025-11-01"}},
+        {"source": "board_review_dec.csv", "content": "Customer Portal V3 status is now On Hold pending budget review.",
+         "metadata": {"department": "Finance", "event_date": "2025-12-18"}},
+
+        # ── Cross-department lead time conflicts ─────────────────────
+        {"source": "procurement_forecast.csv", "content": "Carbon Fiber Bike Frame delivery lead time is 21 days from Bavaria.",
+         "metadata": {"department": "Procurement", "event_date": "2025-09-01"}},
+        {"source": "sales_promise_oct.csv", "content": "Carbon Fiber Bike Frame delivery lead time is 10 days promised to client.",
+         "metadata": {"department": "Sales", "event_date": "2025-10-08"}},
+
+        # ── Additional supplier & quality docs ───────────────────────
+        {"source": "new_vendor_eval.csv", "content": "Taiwan Semiconductor provides Smart Thermostat V2 wifi modules.",
+         "metadata": {"department": "Engineering", "event_date": "2025-07-10"}},
+        {"source": "returns_log_q4.csv", "content": "Wireless Headphones Pro has quality rating of 87% pass rate.",
+         "metadata": {"department": "Quality", "event_date": "2025-12-01"}},
+        {"source": "annual_review.csv", "content": "Smart Thermostat V2 has quality rating of 96% pass rate.",
+         "metadata": {"department": "Quality", "event_date": "2025-12-10"}},
+
+        # ── Enterprise purchases with conflicting pricing ────────────
+        {"source": "quote_globalmart.csv", "content": "Wireless Headphones Pro price is $79 USD wholesale.",
+         "metadata": {"department": "Sales", "event_date": "2025-10-01"}},
+        {"source": "retail_pricing_nov.csv", "content": "Wireless Headphones Pro price is $129 USD retail MSRP.",
+         "metadata": {"department": "Finance", "event_date": "2025-11-01"}},
+
+        # ── Final dependency to create a deep chain ──────────────────
+        {"source": "integration_spec.csv", "content": "Customer Portal V3 depends on Project Falcon for auth module.",
+         "metadata": {"department": "Engineering", "event_date": "2025-12-05"}},
     ]
 
     results = []
