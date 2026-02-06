@@ -1,4 +1,4 @@
-# Cognigraph Frontend
+# Inferarc Frontend
 
 Next.js 16 application with Tailwind CSS v4, React Three Fiber, and React Flow.
 

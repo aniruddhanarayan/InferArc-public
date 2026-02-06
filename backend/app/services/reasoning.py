@@ -2,6 +2,7 @@ import uuid
 import logging
 from app.core.database import get_driver
 from app.models.schemas import ReasonRequest, ReasonResponse, GraphNode, GraphEdge
+from app.graph.reasoning_graph import run_reasoning_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -209,7 +210,14 @@ def reason(request: ReasonRequest) -> ReasonResponse:
     """Execute a reasoning query across the knowledge graph."""
     nodes, edges, conflicts = _query_neo4j_graph(request.query, request.depth)
 
-    # Build reasoning path narrative
+    # Run LangGraph pipeline for enhanced reasoning
+    try:
+        pipeline_result = run_reasoning_pipeline(request.query, request.depth)
+    except Exception as e:
+        logger.warning("LangGraph pipeline failed: %s", e)
+        pipeline_result = {"paths_explored": [], "conflicts": [], "answer": "", "confidence": 0.0}
+
+    # Build reasoning path narrative from graph traversal
     reasoning_path = []
     if nodes:
         reasoning_path.append(f"Found {len(nodes)} entities related to '{request.query}'")
@@ -217,12 +225,28 @@ def reason(request: ReasonRequest) -> ReasonResponse:
             src = next((n.label for n in nodes if n.id == edge.source), "?")
             tgt = next((n.label for n in nodes if n.id == edge.target), "?")
             reasoning_path.append(f"{src} --[{edge.label}]--> {tgt}")
-        if conflicts:
-            reasoning_path.append(f"WARNING: {len(conflicts)} semantic conflict(s) detected")
-            for c in conflicts:
-                reasoning_path.append(f"  Conflict: {c['message']}")
 
-    # Generate answer summary
+    # Append LangGraph pipeline reasoning paths
+    pipeline_paths = pipeline_result.get("paths_explored", [])
+    if pipeline_paths:
+        reasoning_path.append("--- LangGraph Pipeline ---")
+        for path in pipeline_paths:
+            if path not in reasoning_path:
+                reasoning_path.append(path)
+
+    # Merge conflicts from both sources
+    pipeline_conflicts = pipeline_result.get("conflicts", [])
+    for pc in pipeline_conflicts:
+        if not any(c.get("entity") == pc.get("entity") for c in conflicts):
+            conflicts.append(pc)
+
+    if conflicts:
+        reasoning_path.append(f"WARNING: {len(conflicts)} semantic conflict(s) detected")
+        for c in conflicts:
+            reasoning_path.append(f"  Conflict: {c.get('message', c.get('entity', 'Unknown'))}")
+
+    # Use LangGraph answer if graph traversal produced no nodes
+    pipeline_answer = pipeline_result.get("answer", "")
     if conflicts:
         answer = (
             f"Found {len(nodes)} related entities with {len(conflicts)} conflict(s). "
@@ -233,13 +257,20 @@ def reason(request: ReasonRequest) -> ReasonResponse:
             f"Traced {len(nodes)} entities across {len(edges)} relationships "
             f"within {request.depth} hops. No conflicts detected."
         )
+    elif pipeline_answer and pipeline_answer != "No graph paths found for the given query.":
+        answer = pipeline_answer
     else:
         answer = f"No relevant entities found for '{request.query}'. Try ingesting related data first."
+
+    confidence = 0.85 if nodes and not conflicts else 0.4 if conflicts else 0.0
+    pipeline_confidence = pipeline_result.get("confidence", 0.0)
+    if pipeline_confidence > confidence:
+        confidence = pipeline_confidence
 
     return ReasonResponse(
         query=request.query,
         answer=answer,
-        confidence=0.85 if nodes and not conflicts else 0.4 if conflicts else 0.0,
+        confidence=confidence,
         nodes=nodes,
         edges=edges,
         reasoning_path=reasoning_path,

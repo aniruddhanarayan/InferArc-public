@@ -1,11 +1,51 @@
 import Link from "next/link";
+import { Shield, Truck, FileCheck, Layers, Users, Database } from "lucide-react";
+
+const useCases = [
+  {
+    icon: Shield,
+    title: "Cross-Department Conflict Detection",
+    description:
+      "Automatically flag when Sales promises contradict Engineering timelines or when procurement terms conflict with legal requirements.",
+  },
+  {
+    icon: Truck,
+    title: "Supply Chain Tracking",
+    description:
+      "Monitor supplier lead times, delivery commitments, and SLA changes across multiple vendors with temporal audit trails.",
+  },
+  {
+    icon: FileCheck,
+    title: "Compliance & Audit Export",
+    description:
+      "Export full entity timelines as CSV for regulatory audits. Every fact is anchored to its source document and timestamp.",
+  },
+  {
+    icon: Layers,
+    title: "Bulk Document Ingestion",
+    description:
+      "Ingest hundreds of documents in a single batch. The system extracts entities, relationships, and detects conflicts at scale.",
+  },
+  {
+    icon: Users,
+    title: "Multi-Vendor Management",
+    description:
+      "Track relationships and commitments across multiple vendors. Detect when overlapping contracts introduce conflicting terms.",
+  },
+  {
+    icon: Database,
+    title: "Knowledge Base Integrity",
+    description:
+      "Maintain a single source of truth across your organization. Semantic conflict detection prevents stale or contradictory facts.",
+  },
+];
 
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-white dark:bg-neutral-950">
       <div className="max-w-3xl mx-auto px-6 py-16">
         <h1 className="text-3xl font-semibold text-neutral-900 dark:text-white mb-4">
-          About Cognigraph
+          About Inferarc
         </h1>
         <p className="text-lg text-neutral-500 dark:text-neutral-400 leading-relaxed mb-12">
           An inference-first graph memory layer built for enterprises that need
@@ -31,7 +71,7 @@ export default function AboutPage() {
               Our Approach
             </h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed mb-4">
-              Cognigraph transforms raw organizational data into a Temporal Knowledge Graph
+              Inferarc transforms raw organizational data into a Temporal Knowledge Graph
               where every fact is anchored to its source, timestamp, and department. Instead
               of similarity-based retrieval, we use multi-hop graph traversal with semantic
               consistency checks.
@@ -58,6 +98,31 @@ export default function AboutPage() {
                   which source is temporally authoritative.
                 </p>
               </div>
+            </div>
+          </section>
+
+          {/* Enterprise Use Cases */}
+          <section>
+            <h2 className="text-xl font-semibold text-neutral-900 dark:text-white mb-3">
+              Enterprise Use Cases
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {useCases.map((uc) => (
+                <div
+                  key={uc.title}
+                  className="p-4 rounded-lg border border-neutral-200 dark:border-neutral-800"
+                >
+                  <div className="flex items-center gap-2.5 mb-2">
+                    <uc.icon size={16} className="text-neutral-500 dark:text-neutral-400 shrink-0" />
+                    <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">
+                      {uc.title}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    {uc.description}
+                  </p>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -121,7 +186,12 @@ export default function AboutPage() {
               <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">POST</span>
                 <span className="text-neutral-900 dark:text-white">/api/ingest</span>
-                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Ingest documents into the graph</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Ingest a single document</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">POST</span>
+                <span className="text-neutral-900 dark:text-white">/api/ingest/bulk</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Bulk ingest multiple documents</span>
               </div>
               <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
                 <span className="text-blue-600 dark:text-blue-400 font-semibold shrink-0">POST</span>
@@ -135,19 +205,55 @@ export default function AboutPage() {
               </div>
               <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
                 <span className="text-neutral-600 dark:text-neutral-400 font-semibold shrink-0">GET</span>
+                <span className="text-neutral-900 dark:text-white">/api/stats</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Graph statistics and counts</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-neutral-600 dark:text-neutral-400 font-semibold shrink-0">GET</span>
+                <span className="text-neutral-900 dark:text-white">/api/export/graph</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Export full graph as JSON</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-neutral-600 dark:text-neutral-400 font-semibold shrink-0">GET</span>
+                <span className="text-neutral-900 dark:text-white">/api/export/timeline</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Export entity timeline as CSV</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">POST</span>
+                <span className="text-neutral-900 dark:text-white">/api/webhooks</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Register a conflict webhook</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-neutral-600 dark:text-neutral-400 font-semibold shrink-0">GET</span>
+                <span className="text-neutral-900 dark:text-white">/api/webhooks</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">List registered webhooks</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-red-600 dark:text-red-400 font-semibold shrink-0">DELETE</span>
+                <span className="text-neutral-900 dark:text-white">/api/webhooks/&#123;id&#125;</span>
+                <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Remove a webhook</span>
+              </div>
+              <div className="flex gap-3 p-3 rounded-md bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                <span className="text-neutral-600 dark:text-neutral-400 font-semibold shrink-0">GET</span>
                 <span className="text-neutral-900 dark:text-white">/api/health</span>
                 <span className="text-neutral-400 dark:text-neutral-500 ml-auto">Service health check</span>
               </div>
             </div>
           </section>
 
-          <div className="pt-6 border-t border-neutral-200 dark:border-neutral-800">
+          <div className="pt-6 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap gap-3">
             <Link
               href="/dashboard"
               className="inline-flex h-10 px-5 items-center justify-center rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
             >
               Open Dashboard
             </Link>
+            <a
+              href="mailto:demo@inferarc.dev"
+              className="inline-flex h-10 px-5 items-center justify-center rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            >
+              Request Demo
+            </a>
           </div>
         </div>
       </div>

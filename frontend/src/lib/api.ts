@@ -108,3 +108,53 @@ export async function seedDemoData() {
   if (!res.ok) throw new Error(`Seed failed: ${res.statusText}`);
   return res.json();
 }
+
+export interface BulkIngestResponse {
+  status: string;
+  documents_processed: number;
+  total_entities: number;
+  total_relationships: number;
+  total_conflicts: number;
+  results: IngestResponse[];
+}
+
+export interface StatsResponse {
+  entity_count: number;
+  relationship_count: number;
+  conflict_count: number;
+  department_breakdown: Record<string, number>;
+}
+
+export async function bulkIngest(data: { documents: IngestRequest[] }): Promise<BulkIngestResponse> {
+  const res = await fetch(`${API_BASE}/ingest/bulk`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error(`Bulk ingest failed: ${res.statusText}`);
+  return res.json();
+}
+
+export async function getStats(): Promise<StatsResponse> {
+  const res = await fetch(`${API_BASE}/stats`);
+  if (!res.ok) throw new Error(`Stats failed: ${res.statusText}`);
+  return res.json();
+}
+
+export async function exportGraphJSON(): Promise<{ nodes: unknown[]; edges: unknown[] }> {
+  const res = await fetch(`${API_BASE}/export/graph`);
+  if (!res.ok) throw new Error(`Export failed: ${res.statusText}`);
+  return res.json();
+}
+
+export async function exportTimelineCSV(
+  entityId: string,
+  startDate: string,
+  endDate: string
+): Promise<string> {
+  const res = await fetch(
+    `${API_BASE}/export/timeline?entity_id=${encodeURIComponent(entityId)}&start_date=${startDate}&end_date=${endDate}&format=csv`
+  );
+  if (!res.ok) throw new Error(`Export failed: ${res.statusText}`);
+  return res.text();
+}

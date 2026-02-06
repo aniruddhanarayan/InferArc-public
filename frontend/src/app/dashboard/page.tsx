@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -11,10 +11,11 @@ import {
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Search, Database, AlertTriangle, ArrowRight } from "lucide-react";
-import { reason, seedDemoData, type GraphNode as APINode } from "@/lib/api";
+import { Search, Database, AlertTriangle, ArrowRight, Download } from "lucide-react";
+import { reason, seedDemoData, getStats, exportGraphJSON, type GraphNode as APINode, type StatsResponse } from "@/lib/api";
 import GraphNodeComponent from "@/components/GraphNode";
 import { NodeSidebar } from "@/components/NodeSidebar";
+import { useToast } from "@/components/Toast";
 
 function layoutNodes(apiNodes: APINode[]): Node[] {
   const cols = Math.ceil(Math.sqrt(apiNodes.length));
@@ -46,11 +47,34 @@ export default function DashboardPage() {
   const [apiNodes, setApiNodes] = useState<APINode[]>([]);
   const [selectedNode, setSelectedNode] = useState<APINode | null>(null);
   const [seeded, setSeeded] = useState(false);
+  const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [filterType, setFilterType] = useState("all");
+  const [filterConflict, setFilterConflict] = useState(false);
+  const { toast } = useToast();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([] as Node[]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([] as Edge[]);
 
   const nodeTypes = useMemo(() => ({ graphNode: GraphNodeComponent }), []);
+
+  useEffect(() => {
+    getStats().then(setStats).catch(() => {});
+  }, []);
+
+  const filteredNodes = useMemo(() => {
+    return nodes.filter((n) => {
+      const data = n.data as { type?: string; has_conflict?: boolean };
+      if (filterType !== "all" && data.type !== filterType) return false;
+      if (filterConflict && !data.has_conflict) return false;
+      return true;
+    });
+  }, [nodes, filterType, filterConflict]);
+
+  const filteredNodeIds = useMemo(() => new Set(filteredNodes.map((n) => n.id)), [filteredNodes]);
+
+  const filteredEdges = useMemo(() => {
+    return edges.filter((e) => filteredNodeIds.has(e.source) && filteredNodeIds.has(e.target));
+  }, [edges, filteredNodeIds]);
 
   const handleSearch = useCallback(async () => {
     if (!query.trim()) return;
@@ -77,24 +101,43 @@ export default function DashboardPage() {
 
       setNodes(flowNodes);
       setEdges(flowEdges);
+      getStats().then(setStats).catch(() => {});
     } catch (err) {
-      setAnswer(`Error: ${err instanceof Error ? err.message : "Request failed"}`);
+      toast(err instanceof Error ? err.message : "Request failed", "error");
     } finally {
       setLoading(false);
     }
-  }, [query, setNodes, setEdges]);
+  }, [query, setNodes, setEdges, toast]);
 
   const handleSeed = useCallback(async () => {
     setSeeding(true);
     try {
       await seedDemoData();
       setSeeded(true);
-    } catch (err) {
-      console.error("Seed failed:", err);
+      toast("Demo data seeded successfully", "success");
+      getStats().then(setStats).catch(() => {});
+    } catch {
+      toast("Seed failed", "error");
     } finally {
       setSeeding(false);
     }
-  }, []);
+  }, [toast]);
+
+  const handleExportGraph = useCallback(async () => {
+    try {
+      const data = await exportGraphJSON();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "inferarc-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Graph exported as JSON", "success");
+    } catch {
+      toast("Export failed", "error");
+    }
+  }, [toast]);
 
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -116,6 +159,32 @@ export default function DashboardPage() {
             Query your knowledge graph and trace reasoning paths across entities.
           </p>
         </div>
+
+        {/* Stats Bar */}
+        {stats && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">Entities</p>
+              <p className="text-xl font-semibold text-neutral-900 dark:text-white">{stats.entity_count}</p>
+            </div>
+            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">Relationships</p>
+              <p className="text-xl font-semibold text-neutral-900 dark:text-white">{stats.relationship_count}</p>
+            </div>
+            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">Conflicts</p>
+              <p className={`text-xl font-semibold ${stats.conflict_count > 0 ? "text-red-600 dark:text-red-400" : "text-neutral-900 dark:text-white"}`}>
+                {stats.conflict_count}
+              </p>
+            </div>
+            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">Departments</p>
+              <p className="text-xl font-semibold text-neutral-900 dark:text-white">
+                {Object.keys(stats.department_breakdown).length}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
@@ -145,10 +214,26 @@ export default function DashboardPage() {
             <Database size={14} />
             {seeded ? "Seeded" : seeding ? "Seeding..." : "Seed Demo Data"}
           </button>
+          <button
+            onClick={handleExportGraph}
+            className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors flex items-center gap-2"
+          >
+            <Download size={14} />
+            Export JSON
+          </button>
         </div>
 
+        {/* Loading Skeleton */}
+        {loading && (
+          <div className="mb-6 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 animate-pulse">
+            <div className="h-4 bg-neutral-200 dark:bg-neutral-700 rounded w-1/4 mb-3" />
+            <div className="h-3 bg-neutral-100 dark:bg-neutral-800 rounded w-3/4 mb-2" />
+            <div className="h-3 bg-neutral-100 dark:bg-neutral-800 rounded w-1/2" />
+          </div>
+        )}
+
         {/* Answer Section */}
-        {answer && (
+        {answer && !loading && (
           <div className="mb-6 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
             <div className="flex items-start justify-between mb-2">
               <h3 className="text-sm font-medium text-neutral-900 dark:text-white">Answer</h3>
@@ -176,12 +261,40 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* Graph Filters */}
+        {nodes.length > 0 && (
+          <div className="flex items-center gap-3 mb-3">
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              className="h-8 px-2 text-xs rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white"
+            >
+              <option value="all">All types</option>
+              <option value="Entity">Entity</option>
+              <option value="Attribute">Attribute</option>
+              <option value="Episode">Episode</option>
+            </select>
+            <label className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filterConflict}
+                onChange={(e) => setFilterConflict(e.target.checked)}
+                className="rounded border-neutral-300 dark:border-neutral-600"
+              />
+              Conflicts only
+            </label>
+            <span className="text-xs text-neutral-400 dark:text-neutral-500 ml-auto">
+              Showing {filteredNodes.length} of {nodes.length} nodes
+            </span>
+          </div>
+        )}
+
         {/* Graph Canvas */}
         <div className="h-[500px] rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden mb-6">
-          {nodes.length > 0 ? (
+          {filteredNodes.length > 0 ? (
             <ReactFlow
-              nodes={nodes}
-              edges={edges}
+              nodes={filteredNodes}
+              edges={filteredEdges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onNodeClick={onNodeClick}
@@ -223,6 +336,8 @@ export default function DashboardPage() {
                   <span className={`font-mono text-xs leading-relaxed ${
                     step.includes("WARNING") || step.includes("Conflict")
                       ? "text-red-600 dark:text-red-400"
+                      : step.includes("LangGraph")
+                      ? "text-indigo-600 dark:text-indigo-400"
                       : "text-neutral-600 dark:text-neutral-300"
                   }`}>
                     {step}

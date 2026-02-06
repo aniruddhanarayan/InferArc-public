@@ -14,7 +14,7 @@ export function Footer() {
                 <line x1="16" y1="13" x2="22" y2="17" stroke="currentColor" strokeWidth="1.5" className="text-neutral-900 dark:text-white" />
                 <line x1="10" y1="20" x2="22" y2="20" stroke="currentColor" strokeWidth="1.5" className="text-neutral-900 dark:text-white" />
               </svg>
-              <span className="text-base font-semibold text-neutral-900 dark:text-white">Cognigraph</span>
+              <span className="text-base font-semibold text-neutral-900 dark:text-white">Inferarc</span>
             </div>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
               Inference-first graph memory for enterprises. Detect conflicts, trace decisions, audit reasoning.
@@ -51,7 +51,7 @@ export function Footer() {
 
         <div className="mt-10 pt-6 border-t border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
-            2026 Cognigraph. All rights reserved.
+            2026 Inferarc. All rights reserved.
           </p>
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
             Built for enterprise-grade AI reasoning.

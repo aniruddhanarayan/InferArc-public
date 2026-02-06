@@ -2,7 +2,7 @@
 LangGraph-based reasoning pipeline for multi-hop inference.
 Provides structured reasoning over the temporal knowledge graph.
 """
-from typing import TypedDict, Annotated
+from typing import TypedDict
 import logging
 
 logger = logging.getLogger(__name__)
@@ -22,25 +22,51 @@ class ReasoningState(TypedDict):
 def extract_entities(state: ReasoningState) -> ReasoningState:
     """Step 1: Extract key entities from the query."""
     query = state["query"]
-    # Simple entity extraction from query
     words = query.split()
-    entities = [w for w in words if w[0].isupper()] if words else []
+    entities = [w for w in words if len(w) > 0 and w[0].isupper()] if words else []
+    if not entities:
+        entities = [query]
     state["entities_found"] = entities
     state["current_depth"] = 0
     return state
 
 
 def traverse_graph(state: ReasoningState) -> ReasoningState:
-    """Step 2: Traverse the graph to find related nodes."""
+    """Step 2: Traverse the graph to find related nodes using Neo4j or in-memory."""
+    from app.core.database import get_driver
     from app.services.ingestion import get_memory_store
-    store = get_memory_store()
 
+    driver = get_driver()
     paths = []
-    for entity in state["entities_found"]:
-        for rel in store["relationships"]:
-            if entity.lower() in rel["subject"].lower():
-                path = f"{rel['subject']} --[{rel['relation']}]--> {rel['object']}"
-                paths.append(path)
+
+    if driver:
+        with driver.session() as session:
+            for entity in state["entities_found"]:
+                result = session.run(
+                    """
+                    MATCH (e:Entity)-[r]->(o)
+                    WHERE toLower(e.name) CONTAINS toLower($entity)
+                    RETURN e.name as subject, type(r) as relation,
+                           o.name as object, o.value as val,
+                           r.source as source, r.event_time as event_time
+                    LIMIT 20
+                    """,
+                    entity=entity,
+                )
+                for record in result:
+                    obj = record["object"] or record["val"] or "?"
+                    path = f"{record['subject']} --[{record['relation']}]--> {obj}"
+                    if path not in paths:
+                        paths.append(path)
+    else:
+        store = get_memory_store()
+        for entity in state["entities_found"]:
+            for rel in store["relationships"]:
+                if (entity.lower() in rel["subject"].lower() or
+                        entity.lower() in rel["object"].lower()):
+                    path = f"{rel['subject']} --[{rel['relation']}]--> {rel['object']}"
+                    if path not in paths:
+                        paths.append(path)
 
     state["paths_explored"] = paths
     state["current_depth"] = state["depth"]
@@ -73,7 +99,7 @@ def synthesize_answer(state: ReasoningState) -> ReasoningState:
     conflicts = state["conflicts"]
 
     if not paths:
-        state["answer"] = f"No graph paths found for the given query."
+        state["answer"] = "No graph paths found for the given query."
         state["confidence"] = 0.0
         return state
 
@@ -134,7 +160,6 @@ def run_reasoning_pipeline(query: str, depth: int = 2) -> dict:
     if graph:
         result = graph.invoke(initial_state)
     else:
-        # Sequential fallback
         result = extract_entities(initial_state)
         result = traverse_graph(result)
         result = check_conflicts(result)

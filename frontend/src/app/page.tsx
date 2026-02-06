@@ -96,7 +96,7 @@ const problems = [
     accent: false,
   },
   {
-    title: "Cognigraph",
+    title: "Inferarc",
     description:
       "An inference-first graph memory that ingests facts with full provenance -- source, timestamp, and department. It reasons across the graph in real time, detects semantic conflicts automatically, and gives your team an auditable trail for every conclusion.",
     accent: true,
@@ -119,7 +119,7 @@ const features = [
   {
     title: "Semantic Conflict Detection",
     description:
-      "Automatic alerts when data contradicts itself. Cognigraph compares new facts against existing knowledge and flags inconsistencies before they reach production.",
+      "Automatic alerts when data contradicts itself. Inferarc compares new facts against existing knowledge and flags inconsistencies before they reach production.",
     illustration: <ConflictDetectionSVG />,
   },
 ];
@@ -141,10 +141,10 @@ const timeline = [
   },
   {
     step: "03",
-    actor: "Cognigraph",
+    actor: "Inferarc",
     action: "Flags the conflict",
     detail:
-      "Cognigraph detects the semantic contradiction between the deprecation record and the sales proposal, alerts both teams, and provides the full audit trail.",
+      "Inferarc detects the semantic contradiction between the deprecation record and the sales proposal, alerts both teams, and provides the full audit trail.",
   },
 ];
 
@@ -160,7 +160,7 @@ export default function Home() {
             We catch it first.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Cognigraph is an inference-first graph memory layer for enterprises.
+            Inferarc is an inference-first graph memory layer for enterprises.
             It ingests knowledge with full provenance, reasons across
             organizational boundaries, and surfaces contradictions automatically
             -- so every AI-driven decision comes with an auditable trail.
@@ -247,7 +247,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6 py-24 md:py-32">
           <div className="max-w-2xl">
             <h2 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              How Cognigraph works
+              How Inferarc works
             </h2>
             <p className="mt-4 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
               Three core capabilities that turn your organizational knowledge
@@ -282,7 +282,7 @@ export default function Home() {
           <p className="mt-4 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
             Across every enterprise, departments make decisions in isolation.
             When those decisions contradict each other, the cost surfaces months
-            later. Here is how Cognigraph catches it in real time.
+            later. Here is how Inferarc catches it in real time.
           </p>
         </div>
 
@@ -330,7 +330,7 @@ export default function Home() {
             Start reasoning over your data
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Connect your knowledge sources, let Cognigraph build the graph, and
+            Connect your knowledge sources, let Inferarc build the graph, and
             surface contradictions before they reach your customers.
           </p>
           <div className="mt-10">

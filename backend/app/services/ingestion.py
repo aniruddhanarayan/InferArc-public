@@ -1,3 +1,4 @@
+import re
 import uuid
 import logging
 from datetime import datetime
@@ -9,13 +10,19 @@ logger = logging.getLogger(__name__)
 # In-memory fallback store when Neo4j is not available
 _memory_store: dict = {"entities": {}, "relationships": [], "episodes": []}
 
+# Controlled set of valid Neo4j relationship types
+VALID_RELATIONS = {
+    "HAS_LEAD_TIME", "HAS_STATUS", "HAS_PRICE", "HAS_DEADLINE",
+    "ASSIGNED_TO", "DEPENDS_ON", "APPROVED_BY", "PURCHASED",
+    "SUPPLIES", "MENTIONED_IN",
+}
+
 
 def _extract_triplets(content: str, source: str, metadata: dict) -> list[dict]:
     """Extract entity-relationship-entity triplets from content using heuristics."""
     triplets = []
     content_lower = content.lower()
 
-    # Pattern-based extraction for common B2B patterns
     patterns = [
         {"keywords": ["lead time", "delivery"], "relation": "HAS_LEAD_TIME"},
         {"keywords": ["status", "is now", "changed to"], "relation": "HAS_STATUS"},
@@ -31,26 +38,45 @@ def _extract_triplets(content: str, source: str, metadata: dict) -> list[dict]:
     ]
 
     # Extract entities (capitalized words/phrases)
-    import re
     entities = re.findall(r'[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*', content)
     # Also extract quoted strings and numbers with units
     values = re.findall(r'(\d+\s*(?:days?|weeks?|months?|hours?|%|\$|USD|EUR))', content)
     values += re.findall(r'"([^"]+)"', content)
 
+    event_time = metadata.get("event_date", datetime.now().isoformat()[:10])
+    ingestion_time = datetime.now().isoformat()
+    seen_relations = set()
+
     for pattern in patterns:
         if any(kw in content_lower for kw in pattern["keywords"]):
+            relation = pattern["relation"]
+
+            # Deduplicate: skip if we already extracted this exact relation type
+            if relation in seen_relations:
+                continue
+            seen_relations.add(relation)
+
             subject = entities[0] if entities else source.split(".")[0]
-            obj = values[0] if values else (entities[1] if len(entities) > 1 else content.split()[-1])
+
+            # Context-aware object assignment per relation type
+            if relation in ("ASSIGNED_TO", "DEPENDS_ON", "SUPPLIES") and len(entities) >= 2:
+                obj = entities[1]
+            elif values:
+                obj = values[0]
+            elif len(entities) > 1:
+                obj = entities[1]
+            else:
+                obj = content.split()[-1].rstrip(".")
+
             triplets.append({
                 "subject": subject,
-                "relation": pattern["relation"],
+                "relation": relation,
                 "object": str(obj),
                 "source": source,
-                "event_time": metadata.get("event_date", datetime.now().isoformat()[:10]),
-                "ingestion_time": datetime.now().isoformat(),
+                "event_time": event_time,
+                "ingestion_time": ingestion_time,
                 "metadata": metadata,
             })
-            break
 
     if not triplets and entities:
         triplets.append({
@@ -58,8 +84,8 @@ def _extract_triplets(content: str, source: str, metadata: dict) -> list[dict]:
             "relation": "MENTIONED_IN",
             "object": source,
             "source": source,
-            "event_time": metadata.get("event_date", datetime.now().isoformat()[:10]),
-            "ingestion_time": datetime.now().isoformat(),
+            "event_time": event_time,
+            "ingestion_time": ingestion_time,
             "metadata": metadata,
         })
 
@@ -75,6 +101,7 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
         subject = triplet["subject"]
         relation = triplet["relation"]
         new_value = triplet["object"]
+        new_time = triplet.get("event_time", "")
 
         if driver:
             with driver.session() as session:
@@ -84,14 +111,20 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
                     WHERE type(r) = $relation
                     RETURN o.name as old_value, o.value as old_val,
                            r.source as old_source, r.event_time as old_time
-                    ORDER BY r.event_time DESC LIMIT 1
+                    ORDER BY r.event_time DESC
                     """,
                     subject=subject, relation=relation
                 )
-                record = result.single()
-                if record:
+                for record in result:
                     old_value = record["old_value"] or record["old_val"]
                     if old_value and str(old_value) != str(new_value):
+                        old_time = record["old_time"] or ""
+                        if old_time == new_time:
+                            severity = "HIGH"
+                        elif relation == "HAS_STATUS":
+                            severity = "HIGH"
+                        else:
+                            severity = "MEDIUM"
                         conflicts.append({
                             "entity": subject,
                             "property": relation,
@@ -99,16 +132,23 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
                             "new_value": str(new_value),
                             "old_source": record["old_source"],
                             "new_source": triplet["source"],
-                            "old_time": record["old_time"],
-                            "new_time": triplet["event_time"],
-                            "severity": "HIGH" if relation == "HAS_STATUS" else "MEDIUM",
+                            "old_time": old_time,
+                            "new_time": new_time,
+                            "severity": severity,
                         })
+                        break  # one conflict per record chain is sufficient
         else:
-            # Check in-memory store
             key = f"{subject}:{relation}"
             if key in _memory_store["entities"]:
                 existing = _memory_store["entities"][key]
                 if existing["value"] != new_value:
+                    old_time = existing.get("event_time", "")
+                    if old_time == new_time:
+                        severity = "HIGH"
+                    elif relation == "HAS_STATUS":
+                        severity = "HIGH"
+                    else:
+                        severity = "MEDIUM"
                     conflicts.append({
                         "entity": subject,
                         "property": relation,
@@ -116,9 +156,9 @@ def _detect_conflicts(triplets: list[dict]) -> list[dict]:
                         "new_value": new_value,
                         "old_source": existing["source"],
                         "new_source": triplet["source"],
-                        "old_time": existing["event_time"],
-                        "new_time": triplet["event_time"],
-                        "severity": "HIGH" if relation == "HAS_STATUS" else "MEDIUM",
+                        "old_time": old_time,
+                        "new_time": new_time,
+                        "severity": severity,
                     })
 
     return conflicts
@@ -128,7 +168,6 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
     """Store triplets in Neo4j with conflict flags."""
     driver = get_driver()
     if not driver:
-        # Store in memory
         for t in triplets:
             key = f"{t['subject']}:{t['relation']}"
             has_conflict = any(
@@ -140,6 +179,7 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
                 "source": t["source"],
                 "event_time": t["event_time"],
                 "has_conflict": has_conflict,
+                "metadata": t.get("metadata", {}),
             }
             _memory_store["relationships"].append(t)
         return
@@ -150,32 +190,34 @@ def _store_in_neo4j(triplets: list[dict], conflicts: list[dict]):
                 c["entity"] == t["subject"] and c["property"] == t["relation"]
                 for c in conflicts
             )
+            rel_type = t["relation"] if t["relation"] in VALID_RELATIONS else "RELATION"
             session.run(
-                """
-                MERGE (s:Entity {name: $subject})
+                f"""
+                MERGE (s:Entity {{name: $subject}})
                 ON CREATE SET s.entity_id = $sid, s.created_at = $now, s.type = 'Entity'
-                MERGE (o:Entity {name: $object})
+                MERGE (o:Entity {{name: $object}})
                 ON CREATE SET o.entity_id = $oid, o.created_at = $now,
                     o.type = 'Attribute', o.value = $object
-                CREATE (s)-[r:RELATION {
-                    type: $relation,
+                CREATE (s)-[r:{rel_type} {{
                     source: $source,
                     event_time: $event_time,
                     ingestion_time: $ingestion_time,
                     has_conflict: $has_conflict
-                }]->(o)
+                }}]->(o)
                 WITH s
-                MERGE (ep:Episode {source: $source})
-                ON CREATE SET ep.event_time = $event_time, ep.ingestion_time = $ingestion_time
+                MERGE (ep:Episode {{source: $source}})
+                ON CREATE SET ep.event_time = $event_time,
+                    ep.ingestion_time = $ingestion_time,
+                    ep.department = $department
                 MERGE (s)-[:MENTIONED_IN]->(ep)
                 """,
                 subject=t["subject"],
                 object=t["object"],
-                relation=t["relation"],
                 source=t["source"],
                 event_time=t["event_time"],
                 ingestion_time=t["ingestion_time"],
                 has_conflict=has_conflict,
+                department=t.get("metadata", {}).get("department", ""),
                 sid=str(uuid.uuid4()),
                 oid=str(uuid.uuid4()),
                 now=datetime.now().isoformat(),

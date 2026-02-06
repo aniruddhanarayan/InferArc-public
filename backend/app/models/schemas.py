@@ -72,3 +72,35 @@ class DiffResponse(BaseModel):
     timeline: list[StateChange] = []
     total_changes: int = 0
     conflicts_found: int = 0
+
+
+class BulkIngestRequest(BaseModel):
+    documents: list[IngestRequest] = Field(..., description="List of documents to ingest")
+
+
+class BulkIngestResponse(BaseModel):
+    status: str
+    documents_processed: int
+    total_entities: int
+    total_relationships: int
+    total_conflicts: int
+    results: list[IngestResponse]
+
+
+class StatsResponse(BaseModel):
+    entity_count: int = 0
+    relationship_count: int = 0
+    conflict_count: int = 0
+    department_breakdown: dict = {}
+
+
+class WebhookRegister(BaseModel):
+    url: str = Field(..., description="URL to POST conflict alerts to")
+    events: list[str] = Field(default=["conflict_detected"], description="Event types")
+
+
+class WebhookResponse(BaseModel):
+    id: str
+    url: str
+    events: list[str]
+    status: str

@@ -1,12 +1,12 @@
-# Cognigraph
+# Inferarc
 
-Inference-first graph memory layer for enterprises. Cognigraph ingests organizational knowledge with full provenance, reasons across departmental boundaries using multi-hop graph traversal, and surfaces semantic contradictions automatically -- so every AI-driven decision comes with an auditable trail.
+Inference-first graph memory layer for enterprises. Inferarc ingests organizational knowledge with full provenance, reasons across departmental boundaries using multi-hop graph traversal, and surfaces semantic contradictions automatically -- so every AI-driven decision comes with an auditable trail.
 
 ## What It Does
 
 Enterprise organizations generate knowledge across dozens of departments. When Engineering deprecates a feature that Sales is still promising to prospects, or when Procurement records a different lead time than Logistics, these contradictions go undetected until they cause real damage.
 
-Cognigraph solves this by treating enterprise knowledge as a **temporal knowledge graph** where every fact is anchored to its source document, timestamp, and originating department. Instead of flat vector retrieval (traditional RAG), it uses structured graph traversal with semantic conflict detection.
+Inferarc solves this by treating enterprise knowledge as a **temporal knowledge graph** where every fact is anchored to its source document, timestamp, and originating department. Instead of flat vector retrieval (traditional RAG), it uses structured graph traversal with semantic conflict detection.
 
 ### Core Capabilities
 
@@ -220,9 +220,9 @@ If you want persistent graph storage instead of the in-memory fallback:
 **Option C: Docker**
 ```bash
 docker run -d \
-  --name cognigraph-neo4j \
+  --name inferarc-neo4j \
   -p 7474:7474 -p 7687:7687 \
-  -e NEO4J_AUTH=neo4j/cognigraph \
+  -e NEO4J_AUTH=neo4j/inferarc \
   neo4j:5
 ```
 
@@ -242,7 +242,7 @@ Returns service status and Neo4j connection state.
 ```json
 {
   "status": "healthy",
-  "service": "Cognigraph API",
+  "service": "Inferarc API",
   "neo4j": "connected"
 }
 ```

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { FileText, Plus, Check, AlertTriangle } from "lucide-react";
-import { ingestData, type IngestResponse } from "@/lib/api";
+import { ingestData, bulkIngest, type IngestResponse } from "@/lib/api";
+import { useToast } from "@/components/Toast";
 
 export default function IngestPage() {
   const [source, setSource] = useState("");
@@ -11,6 +12,9 @@ export default function IngestPage() {
   const [eventDate, setEventDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<IngestResponse[]>([]);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkContent, setBulkContent] = useState("");
+  const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,8 +32,61 @@ export default function IngestPage() {
       });
       setResults((prev) => [res, ...prev]);
       setContent("");
+      toast(
+        res.conflicts_detected.length > 0
+          ? `Ingested with ${res.conflicts_detected.length} conflict(s) detected`
+          : "Document ingested successfully",
+        res.conflicts_detected.length > 0 ? "error" : "success"
+      );
     } catch (err) {
-      console.error("Ingest failed:", err);
+      toast(err instanceof Error ? err.message : "Ingest failed", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBulkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bulkContent.trim()) return;
+
+    setLoading(true);
+    try {
+      const blocks = bulkContent.split("---").map((b) => b.trim()).filter(Boolean);
+      const documents = blocks.map((block) => {
+        const lines = block.split("\n");
+        let src = "document.txt";
+        let dept = "";
+        let evDate = "";
+        const contentLines: string[] = [];
+
+        for (const line of lines) {
+          if (line.startsWith("source:")) src = line.slice(7).trim();
+          else if (line.startsWith("department:")) dept = line.slice(11).trim();
+          else if (line.startsWith("event_date:")) evDate = line.slice(11).trim();
+          else contentLines.push(line);
+        }
+
+        return {
+          source: src,
+          content: contentLines.join(" ").trim(),
+          metadata: {
+            ...(dept && { department: dept }),
+            ...(evDate && { event_date: evDate }),
+          },
+        };
+      });
+
+      const res = await bulkIngest({ documents });
+      for (const r of res.results) {
+        setResults((prev) => [r, ...prev]);
+      }
+      toast(
+        `Bulk ingested ${res.documents_processed} documents, ${res.total_conflicts} conflict(s)`,
+        res.total_conflicts > 0 ? "error" : "success"
+      );
+      setBulkContent("");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Bulk ingest failed", "error");
     } finally {
       setLoading(false);
     }
@@ -47,89 +104,141 @@ export default function IngestPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mb-8">
-          <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Mode Toggle */}
+        <div className="flex items-center gap-2 mb-4">
+          <button
+            onClick={() => setBulkMode(false)}
+            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${!bulkMode ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900" : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"}`}
+          >
+            Single Document
+          </button>
+          <button
+            onClick={() => setBulkMode(true)}
+            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${bulkMode ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900" : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"}`}
+          >
+            Bulk Ingest
+          </button>
+        </div>
+
+        {/* Single Document Form */}
+        {!bulkMode && (
+          <form onSubmit={handleSubmit} className="mb-8">
+            <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                    Source Document
+                  </label>
+                  <input
+                    type="text"
+                    value={source}
+                    onChange={(e) => setSource(e.target.value)}
+                    placeholder="e.g. contract_v2.pdf"
+                    className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                    Department
+                  </label>
+                  <select
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                  >
+                    <option value="">Select department</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Sales">Sales</option>
+                    <option value="Product">Product</option>
+                    <option value="Logistics">Logistics</option>
+                    <option value="Procurement">Procurement</option>
+                    <option value="Finance">Finance</option>
+                    <option value="HR">HR</option>
+                    <option value="Quality">Quality</option>
+                    <option value="Legal">Legal</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
-                  Source Document
+                  Event Date
                 </label>
                 <input
-                  type="text"
-                  value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  placeholder="e.g. contract_v2.pdf"
-                  className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                  type="date"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  className="w-full sm:w-48 h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                  Content
+                </label>
+                <textarea
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Paste the document content or key facts here..."
+                  rows={4}
+                  className="w-full px-3 py-2.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow resize-y"
                   required
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
-                  Department
-                </label>
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={loading || !source.trim() || !content.trim()}
+                  className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                 >
-                  <option value="">Select department</option>
-                  <option value="Engineering">Engineering</option>
-                  <option value="Sales">Sales</option>
-                  <option value="Product">Product</option>
-                  <option value="Logistics">Logistics</option>
-                  <option value="Procurement">Procurement</option>
-                  <option value="Finance">Finance</option>
-                  <option value="HR">HR</option>
-                  <option value="Quality">Quality</option>
-                  <option value="Legal">Legal</option>
-                </select>
+                  <Plus size={14} />
+                  {loading ? "Ingesting..." : "Ingest Knowledge"}
+                </button>
               </div>
             </div>
+          </form>
+        )}
 
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
-                Event Date
-              </label>
-              <input
-                type="date"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                className="w-full sm:w-48 h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
-              />
+        {/* Bulk Ingest Form */}
+        {bulkMode && (
+          <form onSubmit={handleBulkSubmit} className="mb-8">
+            <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                  Bulk Documents (separate with ---)
+                </label>
+                <textarea
+                  value={bulkContent}
+                  onChange={(e) => setBulkContent(e.target.value)}
+                  placeholder={"source: contract_v1.pdf\ndepartment: Legal\nevent_date: 2025-06-01\nVendor Acme delivery lead time is 14 days.\n---\nsource: memo_q2.pdf\ndepartment: Engineering\nevent_date: 2025-07-15\nFeature Beta status is Active for all users."}
+                  rows={10}
+                  className="w-full px-3 py-2.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow resize-y font-mono"
+                />
+              </div>
+              <p className="text-xs text-neutral-400 dark:text-neutral-500">
+                Each block should start with metadata lines (source:, department:, event_date:) followed by the content. Separate documents with --- on its own line.
+              </p>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={loading || !bulkContent.trim()}
+                  className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                >
+                  <Plus size={14} />
+                  {loading ? "Ingesting..." : "Bulk Ingest"}
+                </button>
+              </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
-                Content
-              </label>
-              <textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Paste the document content or key facts here..."
-                rows={4}
-                className="w-full px-3 py-2.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow resize-y"
-                required
-              />
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={loading || !source.trim() || !content.trim()}
-                className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-              >
-                <Plus size={14} />
-                {loading ? "Ingesting..." : "Ingest Knowledge"}
-              </button>
-            </div>
-          </div>
-        </form>
+          </form>
+        )}
 
         {/* Results */}
         {results.length > 0 && (
           <div>
             <h2 className="text-sm font-medium text-neutral-900 dark:text-white mb-3">
-              Ingestion Results
+              Ingestion Results ({results.length})
             </h2>
             <div className="space-y-3">
               {results.map((res, i) => (
@@ -173,7 +282,6 @@ export default function IngestPage() {
                     </div>
                   </div>
 
-                  {/* Triplets */}
                   {res.triplets.length > 0 && (
                     <div className="border-t border-neutral-100 dark:border-neutral-800 pt-3">
                       <p className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-2">
@@ -191,7 +299,6 @@ export default function IngestPage() {
                     </div>
                   )}
 
-                  {/* Conflicts */}
                   {res.conflicts_detected.length > 0 && (
                     <div className="border-t border-neutral-100 dark:border-neutral-800 pt-3 mt-3">
                       <p className="text-xs font-medium uppercase tracking-wider text-red-500 dark:text-red-400 mb-2">
@@ -212,7 +319,6 @@ export default function IngestPage() {
           </div>
         )}
 
-        {/* Empty State */}
         {results.length === 0 && (
           <div className="text-center py-12">
             <FileText size={32} className="mx-auto mb-3 text-neutral-300 dark:text-neutral-600" />

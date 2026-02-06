@@ -1,30 +1,83 @@
 "use client";
 
-import { useState } from "react";
-import { Clock, ArrowRight, AlertTriangle } from "lucide-react";
-import { diffEntity, type DiffResponse } from "@/lib/api";
+import { useState, useEffect } from "react";
+import { Clock, ArrowRight, AlertTriangle, Download } from "lucide-react";
+import { diffEntity, exportTimelineCSV, type DiffResponse } from "@/lib/api";
+import { useToast } from "@/components/Toast";
+
+const RECENT_KEY = "inferarc_recent_entities";
+const MAX_RECENT = 8;
+
+function getRecentEntities(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentEntity(name: string) {
+  const recent = getRecentEntities().filter((e) => e !== name);
+  recent.unshift(name);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(recent.slice(0, MAX_RECENT)));
+}
 
 export default function DiffPage() {
   const [entityId, setEntityId] = useState("");
-  const [startDate, setStartDate] = useState("2025-01-01");
-  const [endDate, setEndDate] = useState("2026-12-31");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<DiffResponse | null>(null);
-  const [error, setError] = useState("");
+  const [recentEntities, setRecentEntities] = useState<string[]>([]);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const now = new Date();
+    const end = now.toISOString().split("T")[0];
+    const start = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())
+      .toISOString()
+      .split("T")[0];
+    setStartDate(start);
+    setEndDate(end);
+    setRecentEntities(getRecentEntities());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!entityId.trim()) return;
     setLoading(true);
-    setError("");
     try {
       const res = await diffEntity(entityId.trim(), startDate, endDate);
       setResult(res);
+      saveRecentEntity(entityId.trim());
+      setRecentEntities(getRecentEntities());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch diff");
+      toast(err instanceof Error ? err.message : "Failed to fetch diff", "error");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleExportCSV = async () => {
+    if (!entityId.trim()) return;
+    try {
+      const csv = await exportTimelineCSV(entityId.trim(), startDate, endDate);
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${entityId.trim().replace(/\s+/g, "_")}_timeline.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Timeline exported as CSV", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "CSV export failed", "error");
+    }
+  };
+
+  const selectRecent = (name: string) => {
+    setEntityId(name);
   };
 
   return (
@@ -78,7 +131,36 @@ export default function DiffPage() {
                 />
               </div>
             </div>
-            <div className="flex justify-end">
+
+            {recentEntities.length > 0 && (
+              <div className="mb-4">
+                <p className="text-xs text-neutral-400 dark:text-neutral-500 mb-1.5">Recent</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {recentEntities.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => selectRecent(name)}
+                      className="px-2.5 py-1 text-xs rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              {result && (
+                <button
+                  type="button"
+                  onClick={handleExportCSV}
+                  className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors flex items-center gap-2"
+                >
+                  <Download size={14} />
+                  Export CSV
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={loading || !entityId.trim()}
@@ -89,12 +171,6 @@ export default function DiffPage() {
             </div>
           </div>
         </form>
-
-        {error && (
-          <div className="mb-6 p-3 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
-            {error}
-          </div>
-        )}
 
         {result && (
           <div>
@@ -188,7 +264,7 @@ export default function DiffPage() {
           </div>
         )}
 
-        {!result && !error && (
+        {!result && (
           <div className="text-center py-12">
             <Clock size={32} className="mx-auto mb-3 text-neutral-300 dark:text-neutral-600" />
             <p className="text-sm text-neutral-400 dark:text-neutral-500">

@@ -7,11 +7,11 @@ load_dotenv()
 
 
 class Settings(BaseSettings):
-    app_name: str = "Cognigraph API"
+    app_name: str = "Inferarc API"
     version: str = "1.0.0"
     neo4j_uri: str = os.getenv("NEO4J_URI", "bolt://localhost:7687")
     neo4j_user: str = os.getenv("NEO4J_USER", "neo4j")
-    neo4j_password: str = os.getenv("NEO4J_PASSWORD", "cognigraph")
+    neo4j_password: str = os.getenv("NEO4J_PASSWORD", "inferarc")
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
