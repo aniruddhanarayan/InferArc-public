@@ -131,14 +131,14 @@ function PricingContent() {
     subscription.isSubscribed && subscription.plan === planName;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-neutral-950">
+    <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto px-6 py-16">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-3xl font-semibold text-neutral-900 dark:text-white mb-3">
+          <h1 className="text-3xl font-semibold text-slate-900 dark:text-white mb-3">
             Pricing that scales with your knowledge graph
           </h1>
-          <p className="text-base text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto">
+          <p className="text-base text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
             Every plan includes temporal reasoning, conflict detection, and full provenance tracking.
             Upgrade as your organization&apos;s knowledge base grows.
           </p>
@@ -180,7 +180,7 @@ function PricingContent() {
           </div>
         )}
         {status === "cancelled" && (
-          <div className="mb-8 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400 text-center">
+          <div className="mb-8 p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-sm text-slate-600 dark:text-slate-400 text-center">
             Checkout was cancelled. You can try again whenever you&apos;re ready.
           </div>
         )}
@@ -198,8 +198,8 @@ function PricingContent() {
                   isCurrent
                     ? "border-emerald-500 dark:border-emerald-400 ring-1 ring-emerald-500 dark:ring-emerald-400"
                     : plan.popular
-                      ? "border-neutral-900 dark:border-white ring-1 ring-neutral-900 dark:ring-white"
-                      : "border-neutral-200 dark:border-neutral-800"
+                      ? "border-zinc-900 dark:border-zinc-100 ring-1 ring-zinc-900 dark:ring-zinc-100 shadow-sm shadow-zinc-900/10"
+                      : "border-slate-200 dark:border-slate-800"
                 }`}
               >
                 {/* Badge row */}
@@ -209,7 +209,7 @@ function PricingContent() {
                     Current Plan
                   </span>
                 ) : plan.popular ? (
-                  <span className="text-xs font-medium uppercase tracking-wider text-neutral-900 dark:text-white mb-3">
+                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-3">
                     Most Popular
                   </span>
                 ) : null}
@@ -220,25 +220,25 @@ function PricingContent() {
                     className={
                       isCurrent
                         ? "text-emerald-500 dark:text-emerald-400"
-                        : "text-neutral-500 dark:text-neutral-400"
+                        : "text-slate-500 dark:text-slate-400"
                     }
                   />
-                  <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                     {plan.name}
                   </h2>
                 </div>
 
                 <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-3xl font-bold text-neutral-900 dark:text-white">
+                  <span className="text-3xl font-bold text-slate-900 dark:text-white">
                     {plan.price === 0 ? "Custom" : `$${plan.price}`}
                   </span>
                   {plan.price > 0 && (
-                    <span className="text-sm text-neutral-500 dark:text-neutral-400">
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
                       / {plan.duration === "Yearly" ? "yr" : "mo"}
                     </span>
                   )}
                 </div>
-                <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                   {plan.description}
                 </p>
 
@@ -246,14 +246,14 @@ function PricingContent() {
                   {plan.features.map((feature) => (
                     <li
                       key={feature}
-                      className="flex items-start gap-2 text-sm text-neutral-700 dark:text-neutral-300"
+                      className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300"
                     >
                       <Check
                         size={14}
                         className={`mt-0.5 shrink-0 ${
                           isCurrent
                             ? "text-emerald-500 dark:text-emerald-400"
-                            : "text-neutral-400 dark:text-neutral-500"
+                            : "text-slate-400 dark:text-slate-500"
                         }`}
                       />
                       {feature}
@@ -270,8 +270,8 @@ function PricingContent() {
                       : isProcessing
                         ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 cursor-wait"
                         : plan.popular
-                          ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100"
-                          : "border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                          ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+                          : "border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
                   {isCurrent ? (
@@ -295,7 +295,7 @@ function PricingContent() {
 
         {/* Footer note */}
         <div className="text-center">
-          <p className="text-xs text-neutral-400 dark:text-neutral-500">
+          <p className="text-xs text-slate-400 dark:text-slate-500">
             All prices in USD. Powered by Stripe. Cancel anytime from your billing portal.
           </p>
         </div>

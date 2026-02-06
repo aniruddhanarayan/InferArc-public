@@ -5,9 +5,9 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 
 const typeStyles: Record<string, { bg: string; border: string; text: string }> = {
   Entity: {
-    bg: "bg-neutral-800 dark:bg-neutral-100",
-    border: "border-neutral-600 dark:border-neutral-300",
-    text: "text-white dark:text-neutral-900",
+    bg: "bg-slate-800 dark:bg-slate-100",
+    border: "border-slate-600 dark:border-slate-300",
+    text: "text-white dark:text-slate-900",
   },
   Attribute: {
     bg: "bg-blue-50 dark:bg-blue-950",
@@ -39,10 +39,10 @@ function GraphNodeComponent({ data }: NodeProps) {
 
   return (
     <div className={`relative px-4 py-2.5 rounded-lg border ${style.bg} ${style.border} ${style.text} min-w-[120px] shadow-sm`}>
-      <Handle type="target" position={Position.Top} className="!bg-neutral-400 !w-2 !h-2 !border-0" />
+      <Handle type="target" position={Position.Top} className="!bg-slate-400 !w-2 !h-2 !border-0" />
 
       {nodeData.has_conflict && (
-        <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-white dark:border-neutral-900" title="Semantic conflict detected" />
+        <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-white dark:border-slate-900" title="Semantic conflict detected" />
       )}
 
       <div className="text-xs font-medium uppercase tracking-wider opacity-60 mb-0.5">
@@ -55,7 +55,7 @@ function GraphNodeComponent({ data }: NodeProps) {
         <div className="text-xs opacity-50 mt-1">{nodeData.valid_at}</div>
       )}
 
-      <Handle type="source" position={Position.Bottom} className="!bg-neutral-400 !w-2 !h-2 !border-0" />
+      <Handle type="source" position={Position.Bottom} className="!bg-slate-400 !w-2 !h-2 !border-0" />
     </div>
   );
 }

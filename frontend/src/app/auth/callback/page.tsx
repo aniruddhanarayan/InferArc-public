@@ -28,10 +28,10 @@ function CallbackHandler() {
   }, [router, searchParams]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0a0f1e]">
       <div className="text-center">
-        <div className="w-6 h-6 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin mx-auto mb-3" />
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+        <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-900 dark:border-slate-600 dark:border-t-white rounded-full animate-spin mx-auto mb-3" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Completing sign in...
         </p>
       </div>

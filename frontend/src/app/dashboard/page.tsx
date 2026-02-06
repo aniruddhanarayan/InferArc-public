@@ -42,7 +42,7 @@ function GraphControls({ locked, onToggleLock }: { locked: boolean; onToggleLock
   const { fitView, zoomIn, zoomOut } = useReactFlow();
 
   const btnClass =
-    "w-7 h-7 flex items-center justify-center rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors";
+    "w-7 h-7 flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors";
 
   return (
     <Panel position="bottom-left" className="flex flex-col gap-1 m-2!">
@@ -315,21 +315,21 @@ export default function DashboardPage() {
 
   if (authLoading || !authenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
-        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-900 dark:border-slate-600 dark:border-t-white rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-neutral-900 dark:text-white mb-1">
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white mb-1">
             Reasoning Dashboard
           </h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Query your knowledge graph and trace reasoning paths across entities.
           </p>
         </div>
@@ -337,23 +337,23 @@ export default function DashboardPage() {
         {/* Stats Bar */}
         {stats && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">Entities</p>
-              <p className="text-xl font-semibold text-neutral-900 dark:text-white">{stats.entity_count}</p>
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <p className="text-xs text-slate-400 dark:text-slate-500">Entities</p>
+              <p className="text-xl font-semibold text-slate-900 dark:text-white">{stats.entity_count}</p>
             </div>
-            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">Relationships</p>
-              <p className="text-xl font-semibold text-neutral-900 dark:text-white">{stats.relationship_count}</p>
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <p className="text-xs text-slate-400 dark:text-slate-500">Relationships</p>
+              <p className="text-xl font-semibold text-slate-900 dark:text-white">{stats.relationship_count}</p>
             </div>
-            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">Total Conflicts</p>
-              <p className={`text-xl font-semibold ${stats.conflict_count > 0 ? "text-red-600 dark:text-red-400" : "text-neutral-900 dark:text-white"}`}>
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <p className="text-xs text-slate-400 dark:text-slate-500">Total Conflicts</p>
+              <p className={`text-xl font-semibold ${stats.conflict_count > 0 ? "text-red-600 dark:text-red-400" : "text-slate-900 dark:text-white"}`}>
                 {stats.conflict_count}
               </p>
             </div>
-            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">Departments</p>
-              <p className="text-xl font-semibold text-neutral-900 dark:text-white">
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <p className="text-xs text-slate-400 dark:text-slate-500">Departments</p>
+              <p className="text-xl font-semibold text-slate-900 dark:text-white">
                 {Object.keys(stats.department_breakdown).length}
               </p>
             </div>
@@ -363,20 +363,20 @@ export default function DashboardPage() {
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="flex-1 relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearch()}
               placeholder="Ask a question... e.g. 'Feature Alpha status'"
-              className="w-full h-10 pl-9 pr-4 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+              className="w-full h-10 pl-9 pr-4 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
             />
           </div>
           <button
             onClick={handleSearch}
             disabled={loading || !query.trim()}
-            className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="h-10 px-5 rounded-md text-sm font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? "Reasoning..." : "Reason"}
           </button>
@@ -401,14 +401,14 @@ export default function DashboardPage() {
           <button
             onClick={handleSeed}
             disabled={seeding || seeded}
-            className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="h-10 px-4 rounded-md text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
           >
             <Database size={14} />
             {seeded ? "Seeded" : seeding ? "Seeding..." : "Seed Demo Data"}
           </button>
           <button
             onClick={handleExportGraph}
-            className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors flex items-center gap-2"
+            className="h-10 px-4 rounded-md text-sm font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center gap-2"
           >
             <Download size={14} />
             Export JSON
@@ -426,7 +426,7 @@ export default function DashboardPage() {
             className={`h-10 px-4 rounded-md text-sm font-medium border transition-colors flex items-center gap-2 ${
               uploadDone
                 ? "border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30"
-                : "border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
             }`}
           >
             {uploadDone ? (
@@ -441,18 +441,18 @@ export default function DashboardPage() {
 
         {/* Loading Skeleton */}
         {loading && (
-          <div className="mb-6 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 animate-pulse">
-            <div className="h-4 bg-neutral-200 dark:bg-neutral-700 rounded w-1/4 mb-3" />
-            <div className="h-3 bg-neutral-100 dark:bg-neutral-800 rounded w-3/4 mb-2" />
-            <div className="h-3 bg-neutral-100 dark:bg-neutral-800 rounded w-1/2" />
+          <div className="mb-6 p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse">
+            <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/4 mb-3" />
+            <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-3/4 mb-2" />
+            <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
           </div>
         )}
 
         {/* Answer Section */}
         {answer && !loading && (
-          <div className="mb-6 p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+          <div className="mb-6 p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 border-l-2 border-l-zinc-400 dark:border-l-zinc-500">
             <div className="flex items-start justify-between mb-2">
-              <h3 className="text-sm font-medium text-neutral-900 dark:text-white">Answer</h3>
+              <h3 className="text-sm font-medium text-slate-900 dark:text-white">Answer</h3>
               <span className={`text-xs font-mono px-2 py-0.5 rounded ${
                 confidence > 0.7
                   ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
@@ -463,7 +463,7 @@ export default function DashboardPage() {
                 {(confidence * 100).toFixed(0)}% confidence
               </span>
             </div>
-            <p className="text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">{answer}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{answer}</p>
           </div>
         )}
 
@@ -532,30 +532,30 @@ export default function DashboardPage() {
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="h-8 px-2 text-xs rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white"
+              className="h-8 px-2 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
             >
               <option value="all">All types</option>
               <option value="Entity">Entity</option>
               <option value="Attribute">Attribute</option>
               <option value="Episode">Episode</option>
             </select>
-            <label className="flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filterConflict}
                 onChange={(e) => setFilterConflict(e.target.checked)}
-                className="rounded border-neutral-300 dark:border-neutral-600"
+                className="rounded border-slate-300 dark:border-slate-600"
               />
               Conflicts only
             </label>
-            <span className="text-xs text-neutral-400 dark:text-neutral-500 ml-auto">
+            <span className="text-xs text-slate-400 dark:text-slate-500 ml-auto">
               Showing {filteredNodes.length} of {nodes.length} nodes
             </span>
           </div>
         )}
 
         {/* Graph Canvas */}
-        <div className="h-[500px] rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden mb-6">
+        <div className="h-[500px] rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden mb-6">
           {filteredNodes.length > 0 ? (
             <ReactFlow
               nodes={filteredNodes}
@@ -570,13 +570,13 @@ export default function DashboardPage() {
               fitViewOptions={{ padding: 0.3 }}
               proOptions={{ hideAttribution: true }}
             >
-              <Background color="#e5e7eb" gap={20} className="dark:!bg-neutral-900 [&>pattern>*]:!stroke-neutral-800" />
+              <Background color="#e5e7eb" gap={20} className="dark:!bg-slate-900 [&>pattern>*]:!stroke-slate-800" />
               <GraphControls locked={locked} onToggleLock={() => setLocked((v) => !v)} />
             </ReactFlow>
           ) : (
             <div className="h-full flex items-center justify-center">
               <div className="text-center">
-                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" className="mx-auto mb-3 text-neutral-300 dark:text-neutral-600">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" className="mx-auto mb-3 text-slate-300 dark:text-slate-600">
                   <circle cx="16" cy="14" r="5" stroke="currentColor" strokeWidth="1.5" />
                   <circle cx="34" cy="14" r="5" stroke="currentColor" strokeWidth="1.5" />
                   <circle cx="24" cy="36" r="5" stroke="currentColor" strokeWidth="1.5" />
@@ -584,7 +584,7 @@ export default function DashboardPage() {
                   <line x1="31" y1="18" x2="26" y2="32" stroke="currentColor" strokeWidth="1.5" />
                   <line x1="21" y1="14" x2="29" y2="14" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
                 </svg>
-                <p className="text-sm text-neutral-400 dark:text-neutral-500">
+                <p className="text-sm text-slate-400 dark:text-slate-500">
                   Seed demo data, then enter a query to visualize the knowledge graph.
                 </p>
               </div>
@@ -594,18 +594,18 @@ export default function DashboardPage() {
 
         {/* Reasoning Path */}
         {reasoningPath.length > 0 && (
-          <div className="p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
-            <h3 className="text-sm font-medium text-neutral-900 dark:text-white mb-3">Reasoning Path</h3>
+          <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 border-l-2 border-l-slate-300 dark:border-l-slate-600">
+            <h3 className="text-sm font-medium text-slate-900 dark:text-white mb-3">Reasoning Path</h3>
             <div className="space-y-1.5">
               {reasoningPath.map((step, i) => (
                 <div key={i} className="flex items-start gap-2 text-sm">
-                  <ArrowRight size={12} className="mt-1 text-neutral-400 shrink-0" />
+                  <ArrowRight size={12} className="mt-1 text-slate-400 shrink-0" />
                   <span className={`font-mono text-xs leading-relaxed ${
                     step.includes("WARNING") || step.includes("Conflict")
                       ? "text-red-600 dark:text-red-400"
                       : step.includes("LangGraph")
                       ? "text-indigo-600 dark:text-indigo-400"
-                      : "text-neutral-600 dark:text-neutral-300"
+                      : "text-slate-600 dark:text-slate-300"
                   }`}>
                     {step}
                   </span>

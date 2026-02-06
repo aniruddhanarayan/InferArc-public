@@ -46,12 +46,6 @@ async function authHeaders(): Promise<Record<string, string>> {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  // Diagnostic: visible in browser DevTools → Console
-  console.log(
-    `[Inferarc] authHeaders: token=${token ? `yes (${token.slice(0, 12)}...)` : "MISSING"}`,
-    { cache: getAccessToken() ? "hit" : "miss", localStorage: readTokenFromStorage() ? "has session" : "empty" }
-  );
-
   return headers;
 }
 

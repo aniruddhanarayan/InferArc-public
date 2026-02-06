@@ -43,15 +43,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="toast-slide-in flex items-center gap-3 px-4 py-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-lg"
+            className="toast-slide-in flex items-center gap-3 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg"
           >
             {t.type === "success" && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
             {t.type === "error" && <AlertTriangle size={16} className="text-red-500 shrink-0" />}
             {t.type === "info" && <Info size={16} className="text-blue-500 shrink-0" />}
-            <span className="text-sm text-neutral-900 dark:text-white flex-1">{t.message}</span>
+            <span className="text-sm text-slate-900 dark:text-white flex-1">{t.message}</span>
             <button
               onClick={() => removeToast(t.id)}
-              className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 shrink-0"
+              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 shrink-0"
             >
               <X size={14} />
             </button>

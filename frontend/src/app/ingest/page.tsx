@@ -96,20 +96,20 @@ export default function IngestPage() {
 
   if (authLoading || !authenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
-        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-900 dark:border-slate-600 dark:border-t-white rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
+    <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <h1 className="text-2xl font-semibold text-neutral-900 dark:text-white mb-1">
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white mb-1">
             Knowledge Ingestion
           </h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Feed documents and facts into the temporal knowledge graph. The system extracts entities, relationships, and checks for conflicts automatically.
           </p>
         </div>
@@ -118,13 +118,13 @@ export default function IngestPage() {
         <div className="flex items-center gap-2 mb-4">
           <button
             onClick={() => setBulkMode(false)}
-            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${!bulkMode ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900" : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"}`}
+            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${!bulkMode ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`}
           >
             Single Document
           </button>
           <button
             onClick={() => setBulkMode(true)}
-            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${bulkMode ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900" : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"}`}
+            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${bulkMode ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`}
           >
             Bulk Ingest
           </button>
@@ -133,10 +133,10 @@ export default function IngestPage() {
         {/* Single Document Form */}
         {!bulkMode && (
           <form onSubmit={handleSubmit} className="mb-8">
-            <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 space-y-4">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                     Source Document
                   </label>
                   <input
@@ -144,18 +144,18 @@ export default function IngestPage() {
                     value={source}
                     onChange={(e) => setSource(e.target.value)}
                     placeholder="e.g. contract_v2.pdf"
-                    className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                    className="w-full h-10 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                  <label className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                     Department
                   </label>
                   <select
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                    className="w-full h-10 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
                   >
                     <option value="">Select department</option>
                     <option value="Engineering">Engineering</option>
@@ -172,19 +172,19 @@ export default function IngestPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                <label className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Event Date
                 </label>
                 <input
                   type="date"
                   value={eventDate}
                   onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full sm:w-48 h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                  className="w-full sm:w-48 h-10 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                <label className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Content
                 </label>
                 <textarea
@@ -192,7 +192,7 @@ export default function IngestPage() {
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Paste the document content or key facts here..."
                   rows={4}
-                  className="w-full px-3 py-2.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow resize-y"
+                  className="w-full px-3 py-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow resize-y"
                   required
                 />
               </div>
@@ -201,7 +201,7 @@ export default function IngestPage() {
                 <button
                   type="submit"
                   disabled={loading || !source.trim() || !content.trim()}
-                  className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                  className="h-10 px-5 rounded-md text-sm font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                 >
                   <Plus size={14} />
                   {loading ? "Ingesting..." : "Ingest Knowledge"}
@@ -214,9 +214,9 @@ export default function IngestPage() {
         {/* Bulk Ingest Form */}
         {bulkMode && (
           <form onSubmit={handleBulkSubmit} className="mb-8">
-            <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 space-y-4">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1.5">
+                <label className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
                   Bulk Documents (separate with ---)
                 </label>
                 <textarea
@@ -224,17 +224,17 @@ export default function IngestPage() {
                   onChange={(e) => setBulkContent(e.target.value)}
                   placeholder={"source: contract_v1.pdf\ndepartment: Legal\nevent_date: 2025-06-01\nVendor Acme delivery lead time is 14 days.\n---\nsource: memo_q2.pdf\ndepartment: Engineering\nevent_date: 2025-07-15\nFeature Beta status is Active for all users."}
                   rows={10}
-                  className="w-full px-3 py-2.5 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow resize-y font-mono"
+                  className="w-full px-3 py-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow resize-y font-mono"
                 />
               </div>
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">
+              <p className="text-xs text-slate-400 dark:text-slate-500">
                 Each block should start with metadata lines (source:, department:, event_date:) followed by the content. Separate documents with --- on its own line.
               </p>
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={loading || !bulkContent.trim()}
-                  className="h-10 px-5 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                  className="h-10 px-5 rounded-md text-sm font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                 >
                   <Plus size={14} />
                   {loading ? "Ingesting..." : "Bulk Ingest"}
@@ -247,14 +247,14 @@ export default function IngestPage() {
         {/* Results */}
         {results.length > 0 && (
           <div>
-            <h2 className="text-sm font-medium text-neutral-900 dark:text-white mb-3">
+            <h2 className="text-sm font-medium text-slate-900 dark:text-white mb-3">
               Ingestion Results ({results.length})
             </h2>
             <div className="space-y-3">
               {results.map((res, i) => (
                 <div
                   key={i}
-                  className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4"
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
                 >
                   <div className="flex items-center gap-2 mb-3">
                     {res.conflicts_detected.length > 0 ? (
@@ -262,30 +262,30 @@ export default function IngestPage() {
                     ) : (
                       <Check size={14} className="text-emerald-600 dark:text-emerald-400" />
                     )}
-                    <span className="text-sm font-medium text-neutral-900 dark:text-white">
+                    <span className="text-sm font-medium text-slate-900 dark:text-white">
                       {res.status === "ingested" ? "Successfully ingested" : res.status}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-4 mb-3">
                     <div>
-                      <p className="text-xs text-neutral-400 dark:text-neutral-500">Entities</p>
-                      <p className="text-lg font-semibold text-neutral-900 dark:text-white">
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Entities</p>
+                      <p className="text-lg font-semibold text-slate-900 dark:text-white">
                         {res.entities_extracted}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-neutral-400 dark:text-neutral-500">Relationships</p>
-                      <p className="text-lg font-semibold text-neutral-900 dark:text-white">
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Relationships</p>
+                      <p className="text-lg font-semibold text-slate-900 dark:text-white">
                         {res.relationships_created}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-neutral-400 dark:text-neutral-500">Conflicts</p>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Conflicts</p>
                       <p className={`text-lg font-semibold ${
                         res.conflicts_detected.length > 0
                           ? "text-red-600 dark:text-red-400"
-                          : "text-neutral-900 dark:text-white"
+                          : "text-slate-900 dark:text-white"
                       }`}>
                         {res.conflicts_detected.length}
                       </p>
@@ -293,16 +293,16 @@ export default function IngestPage() {
                   </div>
 
                   {res.triplets.length > 0 && (
-                    <div className="border-t border-neutral-100 dark:border-neutral-800 pt-3">
-                      <p className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-2">
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                      <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
                         Extracted Triplets
                       </p>
                       <div className="space-y-1">
                         {res.triplets.map((t, j) => (
                           <div key={j} className="flex items-center gap-1.5 text-xs font-mono">
-                            <span className="text-neutral-900 dark:text-white">{t.subject}</span>
-                            <span className="text-neutral-400">--[{t.relation}]--&gt;</span>
-                            <span className="text-neutral-900 dark:text-white">{t.object}</span>
+                            <span className="text-slate-900 dark:text-white">{t.subject}</span>
+                            <span className="text-slate-400">--[{t.relation}]--&gt;</span>
+                            <span className="text-slate-900 dark:text-white">{t.object}</span>
                           </div>
                         ))}
                       </div>
@@ -310,7 +310,7 @@ export default function IngestPage() {
                   )}
 
                   {res.conflicts_detected.length > 0 && (
-                    <div className="border-t border-neutral-100 dark:border-neutral-800 pt-3 mt-3">
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3 mt-3">
                       <p className="text-xs font-medium uppercase tracking-wider text-red-500 dark:text-red-400 mb-2">
                         Conflicts Detected
                       </p>
@@ -331,8 +331,8 @@ export default function IngestPage() {
 
         {results.length === 0 && (
           <div className="text-center py-12">
-            <FileText size={32} className="mx-auto mb-3 text-neutral-300 dark:text-neutral-600" />
-            <p className="text-sm text-neutral-400 dark:text-neutral-500">
+            <FileText size={32} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+            <p className="text-sm text-slate-400 dark:text-slate-500">
               No documents ingested yet. Fill out the form above to add knowledge to the graph.
             </p>
           </div>

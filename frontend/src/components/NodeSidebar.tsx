@@ -48,20 +48,20 @@ export function NodeSidebar({ node, onClose, onResolved }: NodeSidebarProps) {
   };
 
   return (
-    <div className="fixed right-0 top-14 bottom-0 w-96 bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 shadow-lg z-40 overflow-y-auto">
+    <div className="fixed right-0 top-14 bottom-0 w-96 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-lg z-40 overflow-y-auto">
       <div className="p-6">
         <div className="flex items-start justify-between mb-6">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">
               {node.type}
             </p>
-            <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               {node.label}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+            className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
           >
             <X size={18} />
           </button>
@@ -83,21 +83,21 @@ export function NodeSidebar({ node, onClose, onResolved }: NodeSidebarProps) {
                 placeholder="Winning value (e.g. In Stock)"
                 value={winningValue}
                 onChange={(e) => setWinningValue(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-red-400"
+                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-400"
               />
               <input
                 type="text"
                 placeholder="Authoritative source (e.g. warehouse_log)"
                 value={winningSource}
                 onChange={(e) => setWinningSource(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-red-400"
+                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-400"
               />
               <input
                 type="text"
                 placeholder="Reason (optional)"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-red-400"
+                className="w-full px-2.5 py-1.5 text-xs rounded border border-red-200 dark:border-red-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-400"
               />
               {resolveError && (
                 <p className="text-xs text-red-600">{resolveError}</p>
@@ -134,54 +134,54 @@ export function NodeSidebar({ node, onClose, onResolved }: NodeSidebarProps) {
 
         <div className="space-y-5">
           <section>
-            <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-2">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
               Temporal Metadata
             </h3>
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-neutral-500 dark:text-neutral-400">Valid at</span>
-                <span className="text-neutral-900 dark:text-white font-mono text-xs">
+                <span className="text-slate-500 dark:text-slate-400">Valid at</span>
+                <span className="text-slate-900 dark:text-white font-mono text-xs">
                   {node.valid_at || "Not specified"}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-neutral-500 dark:text-neutral-400">Source</span>
-                <span className="text-neutral-900 dark:text-white font-mono text-xs">
+                <span className="text-slate-500 dark:text-slate-400">Source</span>
+                <span className="text-slate-900 dark:text-white font-mono text-xs">
                   {node.source || "Unknown"}
                 </span>
               </div>
             </div>
           </section>
 
-          <div className="border-t border-neutral-100 dark:border-neutral-800" />
+          <div className="border-t border-slate-100 dark:border-slate-800" />
 
           <section>
-            <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-2">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
               Properties
             </h3>
             <div className="space-y-2">
               {Object.entries(node.properties).length > 0 ? (
                 Object.entries(node.properties).map(([key, value]) => (
                   <div key={key} className="flex justify-between text-sm">
-                    <span className="text-neutral-500 dark:text-neutral-400">{key}</span>
-                    <span className="text-neutral-900 dark:text-white font-mono text-xs max-w-[200px] text-right truncate">
+                    <span className="text-slate-500 dark:text-slate-400">{key}</span>
+                    <span className="text-slate-900 dark:text-white font-mono text-xs max-w-[200px] text-right truncate">
                       {String(value)}
                     </span>
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-neutral-400 dark:text-neutral-500">No additional properties</p>
+                <p className="text-sm text-slate-400 dark:text-slate-500">No additional properties</p>
               )}
             </div>
           </section>
 
-          <div className="border-t border-neutral-100 dark:border-neutral-800" />
+          <div className="border-t border-slate-100 dark:border-slate-800" />
 
           <section>
-            <h3 className="text-xs font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-2">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
               Node ID
             </h3>
-            <p className="text-xs font-mono text-neutral-400 dark:text-neutral-500 break-all">
+            <p className="text-xs font-mono text-slate-400 dark:text-slate-500 break-all">
               {node.id}
             </p>
           </section>

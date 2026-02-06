@@ -132,37 +132,37 @@ function LoginContent() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white dark:bg-neutral-950">
-        <div className="w-5 h-5 border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-600 dark:border-t-white rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-600 dark:border-t-white rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 px-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-zinc-50 via-white to-zinc-100/40 dark:from-[#09090b] dark:via-[#0a0a0d] dark:to-[#09090b] px-4">
+      <div className="w-full max-w-sm animate-[fadeInUp_0.5s_ease-out]">
         {/* Branding */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-              <circle cx="16" cy="16" r="14" stroke="currentColor" strokeWidth="2" className="text-neutral-900 dark:text-white" />
-              <circle cx="16" cy="10" r="3" fill="currentColor" className="text-neutral-900 dark:text-white" />
-              <circle cx="10" cy="20" r="3" fill="currentColor" className="text-neutral-900 dark:text-white" />
-              <circle cx="22" cy="20" r="3" fill="currentColor" className="text-neutral-900 dark:text-white" />
-              <line x1="16" y1="13" x2="10" y2="17" stroke="currentColor" strokeWidth="1.5" className="text-neutral-900 dark:text-white" />
-              <line x1="16" y1="13" x2="22" y2="17" stroke="currentColor" strokeWidth="1.5" className="text-neutral-900 dark:text-white" />
-              <line x1="10" y1="20" x2="22" y2="20" stroke="currentColor" strokeWidth="1.5" className="text-neutral-900 dark:text-white" />
+              <circle cx="16" cy="16" r="14" stroke="currentColor" strokeWidth="2" className="text-zinc-900 dark:text-zinc-100" />
+              <circle cx="16" cy="10" r="3" fill="currentColor" className="text-zinc-900 dark:text-zinc-100" />
+              <circle cx="10" cy="20" r="3" fill="currentColor" className="text-zinc-900 dark:text-zinc-100" />
+              <circle cx="22" cy="20" r="3" fill="currentColor" className="text-zinc-900 dark:text-zinc-100" />
+              <line x1="16" y1="13" x2="10" y2="17" stroke="currentColor" strokeWidth="1.5" className="text-zinc-900 dark:text-zinc-100" />
+              <line x1="16" y1="13" x2="22" y2="17" stroke="currentColor" strokeWidth="1.5" className="text-zinc-900 dark:text-zinc-100" />
+              <line x1="10" y1="20" x2="22" y2="20" stroke="currentColor" strokeWidth="1.5" className="text-zinc-900 dark:text-zinc-100" />
             </svg>
-            <span className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">
+            <span className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">
               Inferarc
             </span>
           </Link>
-          <h1 className="text-lg font-semibold text-neutral-900 dark:text-white mb-1">
+          <h1 className="text-lg font-semibold text-zinc-900 dark:text-white mb-1">
             {mode === "signin" && "Sign in to your account"}
             {mode === "signup" && "Create your account"}
             {mode === "forgot" && "Reset your password"}
           </h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {mode === "signin" && "Access your knowledge graph and inference engine."}
             {mode === "signup" && "Start building your temporal knowledge graph."}
             {mode === "forgot" && "Enter your email and we'll send a reset link."}
@@ -170,7 +170,7 @@ function LoginContent() {
         </div>
 
         {/* Auth Card */}
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-6">
+        <div className="glass-card rounded-xl p-6">
           {/* Message */}
           {message && (
             <div
@@ -187,7 +187,7 @@ function LoginContent() {
           {/* Email / Password Form */}
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1">
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                 Email
               </label>
               <input
@@ -195,7 +195,7 @@ function LoginContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
-                className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                className="w-full h-10 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
                 required
                 autoComplete="email"
               />
@@ -203,7 +203,7 @@ function LoginContent() {
 
             {mode !== "forgot" && (
               <div>
-                <label className="block text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1">
+                <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                   Password
                 </label>
                 <input
@@ -211,7 +211,7 @@ function LoginContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === "signup" ? "Min. 6 characters" : "Your password"}
-                  className="w-full h-10 px-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-shadow"
+                  className="w-full h-10 px-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/50 dark:focus:ring-zinc-500/40 transition-shadow"
                   required
                   minLength={mode === "signup" ? 6 : undefined}
                   autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -225,7 +225,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => switchMode("forgot")}
-                  className="text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+                  className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
                 >
                   Forgot password?
                 </button>
@@ -235,11 +235,11 @@ function LoginContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-10 rounded-md text-sm font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="btn-primary w-full h-10 rounded-md text-sm font-medium bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-neutral-400 border-t-white dark:border-neutral-600 dark:border-t-neutral-900 rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-zinc-400 border-t-white dark:border-zinc-600 dark:border-t-zinc-900 rounded-full animate-spin" />
                   {mode === "signin" && "Signing in..."}
                   {mode === "signup" && "Creating account..."}
                   {mode === "forgot" && "Sending link..."}
@@ -259,10 +259,10 @@ function LoginContent() {
             <>
               <div className="relative my-5">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-neutral-200 dark:border-neutral-700" />
+                  <div className="w-full border-t border-zinc-200 dark:border-zinc-700" />
                 </div>
                 <div className="relative flex justify-center text-xs">
-                  <span className="bg-white dark:bg-neutral-900 px-2 text-neutral-400 dark:text-neutral-500">
+                  <span className="bg-white/60 dark:bg-zinc-800/60 backdrop-blur-sm px-2 text-zinc-400 dark:text-zinc-500">
                     or
                   </span>
                 </div>
@@ -272,7 +272,7 @@ function LoginContent() {
               <button
                 onClick={handleGoogleSignIn}
                 disabled={loading}
-                className="w-full h-10 flex items-center justify-center gap-3 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm font-medium text-neutral-900 dark:text-white hover:bg-neutral-50 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="w-full h-10 flex items-center justify-center gap-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm font-medium text-zinc-900 dark:text-white hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -286,14 +286,14 @@ function LoginContent() {
           )}
 
           {/* Mode switches */}
-          <div className="mt-5 text-center text-sm text-neutral-500 dark:text-neutral-400">
+          <div className="mt-5 text-center text-sm text-zinc-500 dark:text-zinc-400">
             {mode === "signin" && (
               <>
                 Don&apos;t have an account?{" "}
                 <button
                   type="button"
                   onClick={() => switchMode("signup")}
-                  className="font-medium text-neutral-900 dark:text-white hover:underline"
+                  className="font-medium text-zinc-900 dark:text-zinc-100 hover:underline"
                 >
                   Sign up
                 </button>
@@ -305,7 +305,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => switchMode("signin")}
-                  className="font-medium text-neutral-900 dark:text-white hover:underline"
+                  className="font-medium text-zinc-900 dark:text-zinc-100 hover:underline"
                 >
                   Sign in
                 </button>
@@ -315,7 +315,7 @@ function LoginContent() {
               <button
                 type="button"
                 onClick={() => switchMode("signin")}
-                className="font-medium text-neutral-900 dark:text-white hover:underline"
+                className="font-medium text-zinc-900 dark:text-zinc-100 hover:underline"
               >
                 Back to sign in
               </button>
@@ -323,7 +323,7 @@ function LoginContent() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-neutral-400 dark:text-neutral-500 mt-6">
+        <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 mt-6">
           By signing in, you agree to our terms of service.
         </p>
       </div>
