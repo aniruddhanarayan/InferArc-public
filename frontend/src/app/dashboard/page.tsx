@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -12,8 +12,8 @@ import {
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Search, Database, AlertTriangle, ArrowRight, Download, Maximize2, Lock, Unlock, ZoomIn, ZoomOut } from "lucide-react";
-import { reason, seedDemoData, getStats, exportGraphJSON, type GraphNode as APINode, type StatsResponse } from "@/lib/api";
+import { Search, Database, AlertTriangle, ArrowRight, Download, Upload, Maximize2, Lock, Unlock, ZoomIn, ZoomOut } from "lucide-react";
+import { reason, seedDemoData, getStats, exportGraphJSON, bulkIngest, type IngestRequest, type GraphNode as APINode, type StatsResponse } from "@/lib/api";
 import GraphNodeComponent from "@/components/GraphNode";
 import { NodeSidebar } from "@/components/NodeSidebar";
 import { useToast } from "@/components/Toast";
@@ -80,6 +80,9 @@ export default function DashboardPage() {
   const [filterType, setFilterType] = useState("all");
   const [filterConflict, setFilterConflict] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([] as Node[]);
@@ -169,6 +172,88 @@ export default function DashboardPage() {
     }
   }, [toast]);
 
+  const handleFileUpload = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setUploading(true);
+      setUploadProgress("Parsing file...");
+
+      try {
+        const text = await file.text();
+        const fileName = file.name;
+        let documents: IngestRequest[] = [];
+
+        if (fileName.endsWith(".csv")) {
+          const lines = text.split("\n").filter((l) => l.trim());
+          if (lines.length < 2) throw new Error("CSV must have a header row and at least one data row");
+
+          const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
+          const contentCol = headers.findIndex((h) => ["content", "text", "description", "document"].includes(h));
+          const sourceCol = headers.findIndex((h) => ["source", "file", "filename", "document_name"].includes(h));
+          const deptCol = headers.findIndex((h) => ["department", "dept", "team"].includes(h));
+          const dateCol = headers.findIndex((h) => ["event_date", "date", "timestamp", "event_time"].includes(h));
+
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+            if (cols.every((c) => !c)) continue;
+
+            const content = contentCol >= 0
+              ? cols[contentCol]
+              : headers.map((h, j) => `${h}: ${cols[j] || ""}`).join(". ");
+
+            const metadata: Record<string, string> = {};
+            if (deptCol >= 0 && cols[deptCol]) metadata.department = cols[deptCol];
+            if (dateCol >= 0 && cols[dateCol]) metadata.event_date = cols[dateCol];
+
+            documents.push({
+              source: sourceCol >= 0 && cols[sourceCol] ? cols[sourceCol] : fileName,
+              content,
+              metadata,
+            });
+          }
+        } else {
+          const lines = text.split("\n").filter((l) => l.trim());
+          documents = lines.map((line) => ({
+            source: fileName,
+            content: line.trim(),
+            metadata: {},
+          }));
+        }
+
+        if (documents.length === 0) throw new Error("No documents found in file");
+
+        // Chunk into batches of 50 and upload sequentially with progress
+        const CHUNK = 50;
+        let totalRels = 0;
+        let totalConflicts = 0;
+        let totalDocs = 0;
+
+        for (let i = 0; i < documents.length; i += CHUNK) {
+          const chunk = documents.slice(i, i + CHUNK);
+          setUploadProgress(`Ingesting ${Math.min(i + CHUNK, documents.length)} / ${documents.length} docs...`);
+          const res = await bulkIngest({ documents: chunk });
+          totalDocs += res.documents_processed;
+          totalRels += res.total_relationships;
+          totalConflicts += res.total_conflicts;
+        }
+
+        toast(
+          `Uploaded ${totalDocs} docs — ${totalRels} relationships, ${totalConflicts} conflicts`,
+          totalConflicts > 0 ? "info" : "success"
+        );
+        getStats().then(setStats).catch(() => {});
+      } catch (err) {
+        toast(err instanceof Error ? err.message : "Upload failed", "error");
+      } finally {
+        setUploading(false);
+        setUploadProgress("");
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    },
+    [toast]
+  );
+
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       const apiNode = apiNodes.find((n) => n.id === node.id);
@@ -250,6 +335,21 @@ export default function DashboardPage() {
           >
             <Download size={14} />
             Export JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.txt,.tsv"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="h-10 px-4 rounded-md text-sm font-medium border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+          >
+            <Upload size={14} />
+            {uploading ? (uploadProgress || "Uploading...") : "Upload Dataset"}
           </button>
         </div>
 

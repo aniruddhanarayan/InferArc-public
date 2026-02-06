@@ -8,7 +8,7 @@ from app.models.schemas import (
     StatsResponse,
     WebhookRegister, WebhookResponse,
 )
-from app.services.ingestion import ingest
+from app.services.ingestion import ingest, ingest_batch
 from app.services.reasoning import reason
 from app.services.temporal import diff
 from app.services.stats import get_stats
@@ -46,23 +46,18 @@ async def ingest_knowledge(request: IngestRequest):
 @router.post("/ingest/bulk", response_model=BulkIngestResponse)
 async def bulk_ingest(request: BulkIngestRequest):
     try:
-        results = []
-        all_conflicts: list[dict] = []
-        for doc in request.documents:
-            res = ingest(doc)
-            results.append(res)
-            all_conflicts.extend(res.conflicts_detected)
+        result = ingest_batch(request.documents)
 
-        if all_conflicts:
-            await fire_conflict_webhooks(all_conflicts)
+        if result["conflicts"]:
+            await fire_conflict_webhooks(result["conflicts"])
 
         return BulkIngestResponse(
             status="bulk_ingested",
-            documents_processed=len(results),
-            total_entities=sum(r.entities_extracted for r in results),
-            total_relationships=sum(r.relationships_created for r in results),
-            total_conflicts=len(all_conflicts),
-            results=results,
+            documents_processed=result["documents_processed"],
+            total_entities=result["total_entities"],
+            total_relationships=result["total_relationships"],
+            total_conflicts=result["total_conflicts"],
+            results=[],
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
